@@ -1,0 +1,7 @@
+Third-party assets / Ressources tierces
+
+The fonts in firmware/src/fonts are generated from Roboto (SIL Open Font
+License 1.1). Icons are Material Design Icons (Pictogrammers, Apache 2.0),
+downloaded and rendered by Home Assistant at run time.
+The brand icon (custom_components/cyd_display/brand) uses the MDI
+"view-dashboard" glyph (Apache 2.0).
