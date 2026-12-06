@@ -13,6 +13,8 @@ void ui_init(ui_press_cb_t on_press, ui_page_cb_t on_page);
 void ui_set_setting_cb(ui_setting_cb_t on_setting);
 /* Show the current values on the settings page (no callback is fired). */
 void ui_settings_sync(int brightness, bool auto_brightness, int sleep_minutes, bool wake_on_hand);
+/* Shown in the Information card of the settings page. */
+void ui_set_info(const char *version, const char *ip);
 
 /* Full-screen message (Wi-Fi setup, waiting for Home Assistant...). */
 void ui_show_message(const char *title, const char *line1, const char *line2);
