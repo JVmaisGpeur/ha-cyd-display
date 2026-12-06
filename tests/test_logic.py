@@ -61,6 +61,17 @@ async def test_push():
     check(dev is not None, "registre des appareils présent")
 
 
+async def test_device_registry_from_hello():
+    from homeassistant.helpers import device_registry as dr
+    hass, entry, d = make_display()
+    reg = dr.async_get(hass)
+    other = reg.async_get_or_create(config_entry_id="autre", identifiers={("cyd_display", "autre-ecran")})
+    mine = reg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("cyd_display", DEVICE_ID)})
+    await d._async_on_message({"t": "hello", "id": DEVICE_ID, "fw": "9.9.9", "model": "ESP32-2432S028 (2 USB)"})
+    check(mine.sw_version == "9.9.9" and mine.model == "ESP32-2432S028 (2 USB)", "hello : version et modèle mis à jour")
+    check(not hasattr(other, "sw_version"), "hello : l'appareil d'une autre entrée n'est pas touché")
+
+
 async def test_energy_cases():
     hass, entry, d = make_display()
     s = hass.states
@@ -174,7 +185,7 @@ async def test_disconnected():
 
 async def main():
     for t in (test_push, test_energy_cases, test_partial_energy, test_empty, test_press,
-              test_live_updates, test_options_updated, test_disconnected):
+              test_live_updates, test_options_updated, test_disconnected, test_device_registry_from_hello):
         await t()
     print("Tous les tests de logique sont passés.")
 

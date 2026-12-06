@@ -29,7 +29,7 @@ If the colours look like a negative, turn on **Invert colours** in the display s
 
 1. **Flash the screen** with the web installer (`https://jvmaisgpeur.github.io/ha-cyd-display/`, Chrome or Edge on a computer) or with PlatformIO (`cd firmware && pio run -e cyd -t upload`). Hold **BOOT** while plugging in if flashing does not start.
 2. **Wi-Fi**: on first boot, connect to the `CYD-Display-xxxxxx` network and choose your Wi-Fi. Hold **BOOT** for 3 s at power-up to change networks later.
-3. **Integration**: HACS → ⋮ → **Custom repositories** → `https://github.com/JVmaisGpeur/ha-cyd-display` (Integration), install **CYD Display**, restart Home Assistant. The screen is **discovered automatically**; otherwise add the integration and enter the IP address shown on the screen.
+3. **Integration**: HACS → ⋮ → **Custom repositories** → `https://github.com/JVmaisGpeur/ha-cyd-display` (Integration), install **CYD Display**, restart Home Assistant. The screen is **discovered automatically** (Settings → Devices & services, "Discovered"), only after that restart and within a minute or two; otherwise add the integration and enter the IP address shown on the screen.
 
 ## Configuration
 
@@ -37,7 +37,7 @@ Settings → Devices & services → CYD Display → **Configure**: energy page, 
 
 ## Entities
 
-**Backlight** (light), **LED** (RGB light), **Page shown** (select), **Ambient light** (sensor), **Restart** (button). Each tile press also fires the `cyd_display_tile_pressed` event (`device_id`, `page`, `tile`, `entity_id`).
+**Backlight** (light), **LED** (RGB light), **Page shown** (select), **Ambient light** (sensor, raw reading in the `raw` attribute), **Restart** (button). Each tile press also fires the `cyd_display_tile_pressed` event (`device_id`, `page`, `tile`, `entity_id`).
 
 ## Known limitations (v1.0.0)
 

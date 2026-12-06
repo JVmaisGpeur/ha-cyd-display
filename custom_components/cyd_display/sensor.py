@@ -26,3 +26,8 @@ class CydLightSensor(CydEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         return self._display.device_state.get("light")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        raw = self._display.device_state.get("light_raw")
+        return None if raw is None else {"raw": raw}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 – corrections / fixes
+- **Capteur de lumière** : la valeur restait bloquée à 100 %. Le capteur ne renvoie que quelques centaines (sur 4095) même couvert : l'échelle s'adapte maintenant à la valeur la plus sombre mesurée, et la valeur brute est visible en attribut `raw` du capteur « Luminosité ambiante ». **Nécessite de mettre à jour le firmware de l'écran.** / Ambient light was stuck at 100 %: the scale now adapts to the darkest reading; raw value exposed as the `raw` attribute. Needs the screen firmware update.
+- **Compatibilité Home Assistant 2027.8** : l'appareil est retrouvé par son entrée de configuration au lieu de `async_get_device` (obsolète). / The device is looked up by its config entry instead of the deprecated `async_get_device`.
+
 ## 1.0.0 – première version / first release
 - **Firmware de l'écran** ESP32-2432S028 (« Cheap Yellow Display ») : interface au style de l'application Home Assistant (LVGL), polices Roboto avec accents, Wi-Fi configuré depuis le téléphone, détection automatique par Home Assistant, mise à jour par la page web de l'écran. Deux versions : carte d'origine et variante à 2 ports USB. / Screen firmware with a Home Assistant-style UI, Wi-Fi setup from a phone, automatic discovery, web update page; original and 2-USB boards.
 - **Intégration** : tout se règle depuis Home Assistant (Configurer) : page Énergie (batterie, solaire, maison, réseau), pages de 4 tuiles (entité, nom, icône, couleur), heure et capteur d'en-tête, mise en veille, luminosité automatique, inversion des couleurs, rotation. / Everything is set up from Home Assistant: energy page, 4-tile pages, header, sleep, auto brightness, colour inversion, rotation.

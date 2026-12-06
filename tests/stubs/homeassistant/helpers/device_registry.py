@@ -27,5 +27,9 @@ class _Registry:
                 d.__dict__.update(kw)
 
 
+def async_entries_for_config_entry(registry, config_entry_id):
+    return [d for d in registry.devices.values() if getattr(d, "config_entry_id", None) == config_entry_id]
+
+
 def async_get(hass):
     return hass.data.setdefault("_device_registry", _Registry())

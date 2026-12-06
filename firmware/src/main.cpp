@@ -88,6 +88,9 @@ static bool wakeLatch = false;
 static uint32_t lastActivity = 0;
 static uint8_t lightPct = 0;
 static float lightSmooth = -1;
+#define LDR_DARK_MIN 300
+static uint16_t lightRaw = 0;
+static uint16_t ldrDark = LDR_DARK_MIN;
 static int clients = 0;
 static bool stateDirty = true;
 
@@ -204,6 +207,7 @@ static void sendState() {
   doc["bl"] = cfg.brightness;
   doc["page"] = ui_current_page();
   doc["light"] = lightPct;
+  doc["light_raw"] = lightRaw;
   sendJson(doc);
   stateDirty = false;
 }
@@ -449,12 +453,18 @@ void loop() {
   uint32_t now = millis();
   if (now - lastSlow >= 1000) {
     lastSlow = now;
-    int raw = analogRead(PIN_LDR);
-    /* The LDR reads low values in bright light. */
-    float light = 100.0f - (min(raw, 4095) * 100.0f / 4095.0f);
-    lightSmooth = lightSmooth < 0 ? light : lightSmooth * 0.8f + light * 0.2f;
+    /* The LDR reads ~0 in bright light and only a few hundred when covered,
+       far from the 0-4095 ADC range: scale on the darkest value seen so far
+       (at least LDR_DARK_MIN) instead of the full range. */
+    uint32_t sum = 0;
+    for (int i = 0; i < 8; i++) sum += analogRead(PIN_LDR);
+    lightRaw = (uint16_t)(sum / 8);
+    if (lightRaw > ldrDark) ldrDark = lightRaw;
+    float light = 100.0f - (lightRaw * 100.0f / ldrDark);
+    if (light < 0) light = 0;
+    lightSmooth = lightSmooth < 0 ? light : lightSmooth * 0.7f + light * 0.3f;
     uint8_t pct = (uint8_t)lroundf(lightSmooth);
-    if (abs((int)pct - (int)lightPct) >= 5) stateDirty = true;
+    if (abs((int)pct - (int)lightPct) >= 3) stateDirty = true;
     lightPct = pct;
 
     if (cfg.sleepMinutes > 0 && !sleeping && now - lastActivity > (uint32_t)cfg.sleepMinutes * 60000UL) {

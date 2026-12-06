@@ -1,7 +1,7 @@
 # CYD Display
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.0.1-blue)
 
 🇬🇧 [English version](README.en.md)
 
@@ -53,7 +53,7 @@ Pour changer de réseau plus tard : maintenez **BOOT** pendant 3 secondes au dé
 
 1. HACS → menu ⋮ → **Dépôts personnalisés** → `https://github.com/JVmaisGpeur/ha-cyd-display`, catégorie **Intégration**.
 2. Installez **CYD Display**, puis redémarrez Home Assistant.
-3. L'écran est **détecté automatiquement** (Paramètres → Appareils et services). Sinon : **Ajouter une intégration** → CYD Display, et saisissez l'adresse IP affichée sur l'écran.
+3. L'écran est **détecté automatiquement** (Paramètres → Appareils et services, rubrique « Découverts ») : la détection ne commence qu'après le redémarrage qui suit l'installation, et peut prendre une à deux minutes. Sinon : **Ajouter une intégration** → CYD Display, et saisissez l'adresse IP affichée sur l'écran.
 
 ## Configuration
 
@@ -71,7 +71,7 @@ Paramètres → Appareils et services → CYD Display → **Configurer** :
 | Lumière **Rétroéclairage** | Allumer/éteindre l'écran et régler sa luminosité |
 | Lumière **LED** | LED RVB au dos de la carte (notifications) |
 | Sélection **Page affichée** | Changer de page depuis une automatisation, suit aussi les appuis |
-| Capteur **Luminosité ambiante** | Valeur relative du capteur de lumière (0 à 100 %) |
+| Capteur **Luminosité ambiante** | Valeur relative du capteur de lumière (0 = sombre, 100 % = clair), valeur brute en attribut `raw` |
 | Bouton **Redémarrer** | Redémarre l'écran |
 
 Chaque appui sur une tuile déclenche aussi l'événement `cyd_display_tile_pressed` (`device_id`, `page`, `tile`, `entity_id`), utilisable dans vos automatisations.

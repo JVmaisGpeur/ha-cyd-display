@@ -1,6 +1,6 @@
 {
   "name": "CYD Display (cyd_2usb)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "new_install_prompt_erase": true,
   "builds": [
     { "chipFamily": "ESP32", "parts": [{ "path": "cyd-display-cyd_2usb.bin", "offset": 0 }] }

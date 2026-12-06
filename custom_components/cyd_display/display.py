@@ -240,7 +240,9 @@ class CydDisplay:
 
     def _update_device_registry(self, hello: dict[str, Any]) -> None:
         registry = dr.async_get(self.hass)
-        if device := registry.async_get_device(identifiers={(DOMAIN, self.device_id)}):
+        for device in dr.async_entries_for_config_entry(registry, self.entry.entry_id):
+            if (DOMAIN, self.device_id) not in device.identifiers:
+                continue
             registry.async_update_device(
                 device.id,
                 sw_version=hello.get("fw"),
