@@ -457,7 +457,11 @@ static void update_flow(FlowView *f, JsonDocument &doc) {
     lv_arc_set_value(f->bat_arc, constrain(pct, 0, 100));
     lv_obj_set_style_arc_color(f->bat_arc, col, LV_PART_INDICATOR);
     lv_label_set_text(f->value[FN_BATTERY], g["text"] | "—");
-    lv_label_set_text(f->bat_sub, g["sub"] | "");
+    /* The dots show the direction: drop the "+ " / "− " sign so the value fits in the circle */
+    const char *sub = g["sub"] | "";
+    if (!strncmp(sub, "+ ", 2)) sub += 2;
+    else if (!strncmp(sub, "â ", 4)) sub += 4; /* U+2212 minus */
+    lv_label_set_text(f->bat_sub, sub);
     lv_obj_set_style_text_color(f->bat_sub, col, 0);
   }
   JsonObject w = doc["flow"];
