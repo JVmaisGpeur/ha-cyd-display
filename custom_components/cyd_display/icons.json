@@ -1,0 +1,22 @@
+{
+  "entity": {
+    "light": {
+      "backlight": {
+        "default": "mdi:monitor"
+      },
+      "led": {
+        "default": "mdi:led-on"
+      }
+    },
+    "select": {
+      "page": {
+        "default": "mdi:book-open-page-variant"
+      }
+    },
+    "sensor": {
+      "ambient_light": {
+        "default": "mdi:brightness-5"
+      }
+    }
+  }
+}

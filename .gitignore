@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+firmware/.pio/
+firmware/.vscode/
+site/
+tests/output/
+tools/simulator/build/

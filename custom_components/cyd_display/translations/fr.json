@@ -1,0 +1,204 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Ajouter un écran CYD",
+        "description": "Les écrans présents sur le réseau sont normalement détectés automatiquement. Sinon, saisissez l'adresse IP affichée sur l'écran.",
+        "data": {
+          "host": "Adresse IP ou nom d'hôte"
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "Écran détecté",
+        "description": "Ajouter {name} ({host}) ? Vous pourrez ensuite créer ses pages avec **Configurer**."
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de joindre l'écran. Vérifiez qu'il affiche « En attente de Home Assistant » et que l'adresse est correcte."
+    },
+    "abort": {
+      "already_configured": "Cet écran est déjà configuré.",
+      "ipv6_not_supported": "Seules les adresses IPv4 sont prises en charge."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Pages de l'écran",
+        "description": "Pages actuelles :\n{summary}\n\nChoisissez ce que vous voulez modifier, puis **Enregistrer et fermer**.",
+        "menu_options": {
+          "energy": "Page Énergie",
+          "add_page": "Ajouter une page de tuiles",
+          "edit_page": "Modifier une page de tuiles",
+          "remove_page": "Supprimer une page de tuiles",
+          "display": "Réglages d'affichage",
+          "save": "Enregistrer et fermer"
+        }
+      },
+      "energy": {
+        "title": "Page Énergie",
+        "description": "Jauge de batterie avec la production solaire, la consommation de la maison et le réseau. Laissez un capteur vide pour masquer sa carte.",
+        "data": {
+          "enabled": "Afficher la page Énergie",
+          "title": "Titre de la page (facultatif)",
+          "battery_soc": "Niveau de la batterie (%)",
+          "battery_power": "Puissance de la batterie",
+          "battery_invert": "Inverser le signe de la batterie",
+          "solar_power": "Production solaire",
+          "home_power": "Consommation de la maison",
+          "grid_power": "Puissance du réseau",
+          "grid_invert": "Inverser le signe du réseau"
+        },
+        "data_description": {
+          "battery_power": "Positif = en charge. Activez « Inverser » si votre capteur est positif en décharge.",
+          "grid_power": "Positif = soutirage sur le réseau."
+        }
+      },
+      "edit_page": {
+        "title": "Modifier une page de tuiles",
+        "data": {
+          "page": "Page"
+        }
+      },
+      "remove_page": {
+        "title": "Supprimer une page de tuiles",
+        "data": {
+          "page": "Page à supprimer"
+        }
+      },
+      "page": {
+        "title": "Page de tuiles",
+        "description": "Jusqu'à 4 tuiles. Un appui sur une tuile bascule l'entité (lumières, interrupteurs…), lance les scènes et scripts, appuie sur les boutons. Les capteurs sont en affichage seul.",
+        "data": {
+          "title": "Titre de la page",
+          "icon": "Icône dans la barre du bas"
+        },
+        "sections": {
+          "tile_1": {
+            "name": "Tuile 1",
+            "data": {
+              "entity_id": "Entité",
+              "name": "Nom (facultatif)",
+              "icon": "Icône (facultative)",
+              "color": "Couleur quand actif"
+            },
+            "data_description": {
+              "entity_id": "Laissez vide pour ne pas afficher cette tuile.",
+              "name": "Par défaut : le nom de l'entité.",
+              "icon": "Par défaut : l'icône de l'entité."
+            }
+          },
+          "tile_2": {
+            "name": "Tuile 2",
+            "data": {
+              "entity_id": "Entité",
+              "name": "Nom (facultatif)",
+              "icon": "Icône (facultative)",
+              "color": "Couleur quand actif"
+            },
+            "data_description": {
+              "entity_id": "Laissez vide pour ne pas afficher cette tuile.",
+              "name": "Par défaut : le nom de l'entité.",
+              "icon": "Par défaut : l'icône de l'entité."
+            }
+          },
+          "tile_3": {
+            "name": "Tuile 3",
+            "data": {
+              "entity_id": "Entité",
+              "name": "Nom (facultatif)",
+              "icon": "Icône (facultative)",
+              "color": "Couleur quand actif"
+            },
+            "data_description": {
+              "entity_id": "Laissez vide pour ne pas afficher cette tuile.",
+              "name": "Par défaut : le nom de l'entité.",
+              "icon": "Par défaut : l'icône de l'entité."
+            }
+          },
+          "tile_4": {
+            "name": "Tuile 4",
+            "data": {
+              "entity_id": "Entité",
+              "name": "Nom (facultatif)",
+              "icon": "Icône (facultative)",
+              "color": "Couleur quand actif"
+            },
+            "data_description": {
+              "entity_id": "Laissez vide pour ne pas afficher cette tuile.",
+              "name": "Par défaut : le nom de l'entité.",
+              "icon": "Par défaut : l'icône de l'entité."
+            }
+          }
+        }
+      },
+      "display": {
+        "title": "Réglages d'affichage",
+        "data": {
+          "show_clock": "Afficher l'heure",
+          "header_entity": "Capteur affiché à côté de l'heure (facultatif)",
+          "sleep_minutes": "Éteindre l'écran après",
+          "auto_brightness": "Luminosité automatique (capteur de lumière)",
+          "invert_colors": "Inverser les couleurs",
+          "rotate_180": "Rotation à 180°"
+        },
+        "data_description": {
+          "sleep_minutes": "0 = jamais. Un appui rallume l'écran.",
+          "invert_colors": "À activer si les couleurs ressemblent à un négatif (certaines variantes de la carte).",
+          "header_entity": "Par exemple une température extérieure."
+        }
+      }
+    },
+    "error": {
+      "no_tiles": "Choisissez au moins une entité."
+    }
+  },
+  "selector": {
+    "color": {
+      "options": {
+        "auto": "Automatique (selon le type)",
+        "amber": "Ambre",
+        "yellow": "Jaune",
+        "orange": "Orange",
+        "deep-orange": "Orange foncé",
+        "red": "Rouge",
+        "pink": "Rose",
+        "purple": "Violet",
+        "indigo": "Indigo",
+        "blue": "Bleu",
+        "light-blue": "Bleu clair",
+        "cyan": "Cyan",
+        "teal": "Bleu canard",
+        "green": "Vert",
+        "light-green": "Vert clair",
+        "grey": "Gris"
+      }
+    }
+  },
+  "entity": {
+    "light": {
+      "backlight": {
+        "name": "Rétroéclairage"
+      },
+      "led": {
+        "name": "LED"
+      }
+    },
+    "select": {
+      "page": {
+        "name": "Page affichée"
+      }
+    },
+    "sensor": {
+      "ambient_light": {
+        "name": "Luminosité ambiante"
+      }
+    },
+    "button": {
+      "restart": {
+        "name": "Redémarrer"
+      }
+    }
+  }
+}

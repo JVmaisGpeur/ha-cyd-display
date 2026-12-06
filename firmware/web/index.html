@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYD Display – installation</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  body { font-family: Roboto, system-ui, sans-serif; background: #111; color: #e1e1e1; max-width: 640px; margin: 40px auto; padding: 0 20px; line-height: 1.6; }
+  h1 { font-weight: 500; } h2 { font-weight: 500; font-size: 18px; margin-top: 32px; }
+  .card { background: #1c1c1c; border-radius: 12px; padding: 16px 20px; margin: 16px 0; }
+  a { color: #03a9f4; } small { color: #9b9b9b; }
+</style>
+</head>
+<body>
+<h1>CYD Display</h1>
+<p>Branchez l'écran ESP32-2432S028 en USB, puis cliquez sur le bouton correspondant à votre carte (Chrome ou Edge sur ordinateur).<br>
+<small>Plug the ESP32-2432S028 screen over USB, then click the button for your board (Chrome or Edge on a computer).</small></p>
+
+<div class="card">
+  <h2>Carte d'origine · 1 port micro-USB</h2>
+  <small>Original board · 1 micro-USB port (ILI9341)</small><br><br>
+  <esp-web-install-button manifest="manifest-cyd.json"></esp-web-install-button>
+</div>
+
+<div class="card">
+  <h2>Variante 2 ports USB · USB-C + micro-USB</h2>
+  <small>2-USB variant · USB-C + micro-USB (ST7789)</small><br><br>
+  <esp-web-install-button manifest="manifest-cyd_2usb.json"></esp-web-install-button>
+</div>
+
+<p>Si rien ne se passe, maintenez le bouton <b>BOOT</b> pendant le branchement.<br>
+<small>If nothing happens, hold the <b>BOOT</b> button while plugging in.</small></p>
+<p>Ensuite : connectez-vous au Wi-Fi « CYD-Display-xxxxxx » affiché sur l'écran pour choisir votre réseau.<br>
+<small>Then connect to the “CYD-Display-xxxxxx” Wi-Fi shown on the screen to choose your network.</small></p>
+<p><a href="https://github.com/JVmaisGpeur/ha-cyd-display">github.com/JVmaisGpeur/ha-cyd-display</a></p>
+</body>
+</html>

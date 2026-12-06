@@ -1,0 +1,183 @@
+"""Logic of the integration: layout, values, formatting, touches.
+
+Runs without Home Assistant (stubs). Fictional values only.
+Usage: python tests/test_logic.py
+"""
+from __future__ import annotations
+
+import asyncio
+
+from common import DEVICE_ID, OPTIONS, check, make_display
+from homeassistant.helpers import event as EV
+
+from cyd_display.const import ICON_NAV, ICON_TILE
+
+
+async def push_scenario():
+    hass, entry, d = make_display()
+    d._subscribe()
+    await d._async_on_message({"t": "hello", "id": DEVICE_ID, "fw": "1.0.0", "model": "ESP32-2432S028R"})
+    return hass, entry, d
+
+
+async def test_push():
+    hass, entry, d = await push_scenario()
+    sent = d.client.sent
+    kinds = [m["t"] for m in sent]
+    check(kinds[0] == "cfg", "connexion : les réglages partent en premier")
+    check(kinds.index("layout") > max(i for i, k in enumerate(kinds) if k == "icon"), "les icônes partent avant la mise en page")
+    check(kinds[-1] == "hdr" and kinds.count("upd") == 2, "puis les valeurs des 2 pages et l'en-tête")
+    cfg = sent[0]
+    check(cfg == {"t": "cfg", "inv": False, "rot": False, "abl": False, "slp": 0, "lang": "fr"}, "réglages par défaut envoyés")
+
+    layout = d.client.of("layout")[0]
+    pages = layout["pages"]
+    check([p["type"] for p in pages] == ["energy", "tiles"], "page Énergie puis page de tuiles")
+    check(pages[0]["title"] == "Énergie" and pages[0]["gauge_label"] == "Batterie", "textes de l'écran en français")
+    check([c["label"] for c in pages[0]["cards"]] == ["Solaire", "Maison", "Réseau"], "trois cartes Énergie")
+    check(pages[1]["nav"] == f"mdi:lightbulb-group@{ICON_NAV}", "icône de navigation choisie par l'utilisateur")
+    tiles = pages[1]["tiles"]
+    check([t["name"] for t in tiles] == ["Salon", "Cuisine", "Chauffe-eau", "Clim"], "noms : entité, ou nom choisi")
+    check(tiles[0]["icon"] == f"mdi:lightbulb@{ICON_TILE}" and tiles[2]["icon"] == f"mdi:water-boiler@{ICON_TILE}",
+          "icônes : par type d'entité, ou choisie")
+    check(tiles[0]["color"] == "#ffc107" and tiles[2]["color"] == "#ff6f22", "couleurs : ambre pour une lumière, couleur choisie sinon")
+    icon_keys = {m["k"] for m in d.client.of("icon")}
+    used = {p["nav"] for p in pages} | {t["icon"] for t in tiles} | {c["icon"] for c in pages[0]["cards"]}
+    check(used <= icon_keys, "toute icône utilisée a été envoyée")
+    check(len(icon_keys) == len(d.client.of("icon")), "chaque icône n'est envoyée qu'une fois")
+
+    energy = d.client.of("upd")[0]
+    check(energy["gauge"] == {"pct": 78, "text": "78 %", "sub": "+ 620 W", "color": "#4caf50"}, "jauge : 78 %, en charge, verte")
+    check(energy["cards"] == ["2,4 kW", "850 W", "0 W"], "kW avec une virgule, W entiers")
+
+    tvals = {t["i"]: t for t in d.client.of("upd")[1]["tiles"]}
+    check(tvals[0] == {"i": 0, "on": True, "state": "Allumé · 80 %"}, "lumière allumée à 80 %")
+    check(tvals[1]["on"] is False and tvals[1]["state"] == "Éteint", "lumière éteinte")
+    check(tvals[2]["on"] is True and tvals[2]["state"] == "Activé", "interrupteur activé")
+    check(tvals[3]["on"] is False and tvals[3]["state"] == "Arrêt · 20,5 °", "clim à l'arrêt avec la température")
+    check(d.client.of("hdr")[0]["r"] == "09:58 · 4,2 °C", "en-tête : heure et capteur choisi")
+
+    dev = hass.data["_device_registry"]
+    check(dev is not None, "registre des appareils présent")
+
+
+async def test_energy_cases():
+    hass, entry, d = make_display()
+    s = hass.states
+    cfg = OPTIONS["energy"]
+    s.set("sensor.batterie_puissance", "-1500", {"unit_of_measurement": "W"})
+    s.set("sensor.batterie_niveau", "15", {"unit_of_measurement": "%"})
+    v = d._energy_values(0, cfg)
+    check(v["gauge"]["sub"] == "− 1,5 kW" and v["gauge"]["color"] == "#f44336", "décharge 1,5 kW, batterie basse en rouge")
+    s.set("sensor.batterie_niveau", "35", {"unit_of_measurement": "%"})
+    s.set("sensor.batterie_puissance", "3", {"unit_of_measurement": "W"})
+    v = d._energy_values(0, cfg)
+    check(v["gauge"]["sub"] == "Repos" and v["gauge"]["color"] == "#ff9800", "moins de 5 W : repos ; 35 % en orange")
+    v = d._energy_values(0, {**cfg, "battery_invert": True, "grid_invert": True})
+    check(v["gauge"]["sub"] == "Repos", "inversion sans effet au repos")
+    s.set("sensor.batterie_puissance", "200", {"unit_of_measurement": "W"})
+    s.set("sensor.reseau_puissance", "-300", {"unit_of_measurement": "W"})
+    v = d._energy_values(0, {**cfg, "battery_invert": True, "grid_invert": True})
+    check(v["gauge"]["sub"] == "− 200 W" and v["cards"][2] == "300 W", "signes inversés au choix")
+    s.set("sensor.solaire_puissance", "unavailable")
+    s.set("sensor.batterie_niveau", "unknown")
+    v = d._energy_values(0, cfg)
+    check(v["cards"][0] == "—" and v["gauge"]["text"] == "—" and v["gauge"]["color"] == "#9e9e9e", "capteur indisponible : tiret, jauge grise")
+    s.set("sensor.solaire_puissance", "0.0012", {"unit_of_measurement": "MW"})
+    check(d._energy_values(0, cfg)["cards"][0] == "1,2 kW", "conversion depuis les MW")
+    hass.config.language = "en"
+    check(d._energy_values(0, cfg)["cards"][0] == "1.2 kW", "en anglais : point décimal")
+
+
+async def test_partial_energy():
+    _, _, d = make_display(options={"energy": {"enabled": True, "solar_power": "sensor.solaire_puissance"}})
+    check([p["type"] for p in d.pages] == ["energy"], "page Énergie avec un seul capteur")
+    await d._async_push_all()
+    cards = d.client.of("layout")[0]["pages"][0]["cards"]
+    check([c["label"] for c in cards] == ["Solaire", "", ""], "cartes sans capteur masquées")
+    _, _, d = make_display(options={"energy": {"enabled": False, "solar_power": "sensor.x"}})
+    check(d.pages == [], "page Énergie désactivée")
+    _, _, d = make_display(options={"energy": {"enabled": True}})
+    check(d.pages == [], "page Énergie sans capteur : pas de page")
+
+
+async def test_empty():
+    _, _, d = make_display(options={})
+    await d._async_push_all()
+    layout = d.client.of("layout")[0]
+    check(layout["pages"] == [] and "Configurer" in layout["empty_text"], "sans page : message qui explique où configurer")
+
+
+async def test_press():
+    hass, entry, d = await push_scenario()
+    await d._async_on_message({"t": "press", "p": 1, "i": 0})
+    check(hass.services.calls[-1] == ("homeassistant", "toggle", {"entity_id": "light.salon"}), "appui sur une lumière : bascule")
+    check(hass.bus.events[-1] == ("cyd_display_tile_pressed",
+                                  {"device_id": DEVICE_ID, "page": 1, "tile": 0, "entity_id": "light.salon"}),
+          "événement cyd_display_tile_pressed")
+    n = len(hass.services.calls)
+    for bad in ({"t": "press", "p": 0, "i": 0}, {"t": "press", "p": 1, "i": 7}, {"t": "press", "p": 9, "i": 0}, {"t": "press"}):
+        await d._async_on_message(bad)
+    check(len(hass.services.calls) == n, "appuis hors tuile (page Énergie, index faux) ignorés")
+
+    opts = {"pages": [{"title": "T", "tiles": [
+        {"entity_id": "scene.soiree"}, {"entity_id": "button.sonnette"},
+        {"entity_id": "lock.portail"}, {"entity_id": "sensor.temperature_exterieure"}]}]}
+    hass.states.set("lock.portail", "locked")
+    _, _, d2 = make_display(hass, opts)
+    for i in range(4):
+        await d2._async_press(0, i)
+    calls = hass.services.calls[n:]
+    check(calls == [("scene", "turn_on", {"entity_id": "scene.soiree"}),
+                    ("button", "press", {"entity_id": "button.sonnette"}),
+                    ("lock", "unlock", {"entity_id": "lock.portail"})],
+          "scène lancée, bouton appuyé, serrure déverrouillée, capteur en affichage seul")
+
+
+async def test_live_updates():
+    hass, entry, d = await push_scenario()
+    d.client.sent.clear()
+    entity_ids, action = EV.TRACKED["state"]
+    check(set(entity_ids) >= {"light.salon", "sensor.batterie_niveau", "sensor.temperature_exterieure"},
+          "suivi des entités des pages et de l'en-tête")
+    hass.states.set("light.salon", "off", {"friendly_name": "Salon", "icon": "mdi:ceiling-light"})
+    action(None)
+    action(None)
+    check(len(EV.LATER) == 1, "plusieurs changements rapprochés : un seul envoi groupé")
+    await EV.LATER.pop()(None)
+    tiles = {t["i"]: t for t in d.client.of("upd")[1]["tiles"]}
+    check(tiles[0]["on"] is False and tiles[0]["state"] == "Éteint", "état mis à jour")
+    check(tiles[0].get("k") == f"mdi:ceiling-light@{ICON_TILE}" and any(m["k"] == tiles[0]["k"] for m in d.client.of("icon")),
+          "icône de l'entité changée : envoyée puis appliquée")
+    d.client.sent.clear()
+    EV.TRACKED["time"](None)
+    await asyncio.sleep(0)
+    check(d.client.of("hdr"), "l'heure est rafraîchie chaque minute")
+
+
+async def test_options_updated():
+    hass, entry, d = await push_scenario()
+    entry.options = {**OPTIONS, "display": {"show_clock": False, "rotate_180": True, "sleep_minutes": 5, "header_entity": "sensor.temperature_exterieure"}}
+    d.client.sent.clear()
+    await d.async_options_updated()
+    check(d.client.of("cfg")[0]["rot"] is True and d.client.of("cfg")[0]["slp"] == 5, "nouveaux réglages envoyés sans reconnexion")
+    check(d.client.of("hdr")[-1]["r"] == "4,2 °C", "heure masquée sur demande")
+    check(d.page_titles == ["Énergie", "Lumières et appareils"], "titres des pages pour la sélection")
+
+
+async def test_disconnected():
+    hass, entry, d = make_display()
+    d.client.connected = False
+    await d._async_push_all()
+    check(d.client.sent == [], "écran déconnecté : rien n'est envoyé")
+
+
+async def main():
+    for t in (test_push, test_energy_cases, test_partial_energy, test_empty, test_press,
+              test_live_updates, test_options_updated, test_disconnected):
+        await t()
+    print("Tous les tests de logique sont passés.")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

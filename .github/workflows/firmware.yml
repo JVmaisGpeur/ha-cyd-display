@@ -1,0 +1,53 @@
+name: Firmware release and web installer
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install platformio "esptool<5"
+      - run: pio run -d firmware -e cyd -e cyd_2usb
+      - name: Merge binaries for the web installer
+        run: |
+          mkdir -p site
+          cp -r firmware/web/* site/
+          BOOT_APP0=~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
+          for env in cyd cyd_2usb; do
+            B=firmware/.pio/build/$env
+            esptool.py --chip esp32 merge_bin -o site/cyd-display-$env.bin \
+              --flash_mode dio --flash_freq 40m --flash_size 4MB \
+              0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin \
+              0xe000 $BOOT_APP0 0x10000 $B/firmware.bin
+            cp $B/firmware.bin site/cyd-display-$env-update.bin
+          done
+      - name: Attach binaries to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: site/*.bin
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

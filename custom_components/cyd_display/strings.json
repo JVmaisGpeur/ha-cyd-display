@@ -1,0 +1,204 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add a CYD Display",
+        "description": "Screens on your network are usually found automatically. Otherwise enter the IP address shown on the screen.",
+        "data": {
+          "host": "IP address or host name"
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "Screen found",
+        "description": "Add {name} ({host})? You can then set up its pages with **Configure**."
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the screen. Check that it shows \"Waiting for Home Assistant\" and that the address is correct."
+    },
+    "abort": {
+      "already_configured": "This screen is already set up.",
+      "ipv6_not_supported": "Only IPv4 addresses are supported."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Screen pages",
+        "description": "Current pages:\n{summary}\n\nChoose what to change, then select **Save and close**.",
+        "menu_options": {
+          "energy": "Energy page",
+          "add_page": "Add a tile page",
+          "edit_page": "Edit a tile page",
+          "remove_page": "Remove a tile page",
+          "display": "Display settings",
+          "save": "Save and close"
+        }
+      },
+      "energy": {
+        "title": "Energy page",
+        "description": "Battery gauge with solar, home and grid power. Leave a sensor empty to hide its card.",
+        "data": {
+          "enabled": "Show the energy page",
+          "title": "Page title (optional)",
+          "battery_soc": "Battery level (%)",
+          "battery_power": "Battery power",
+          "battery_invert": "Invert battery sign",
+          "solar_power": "Solar production",
+          "home_power": "Home consumption",
+          "grid_power": "Grid power",
+          "grid_invert": "Invert grid sign"
+        },
+        "data_description": {
+          "battery_power": "Positive = charging. Turn on \"Invert\" if your sensor is positive when discharging.",
+          "grid_power": "Positive = drawing from the grid."
+        }
+      },
+      "edit_page": {
+        "title": "Edit a tile page",
+        "data": {
+          "page": "Page"
+        }
+      },
+      "remove_page": {
+        "title": "Remove a tile page",
+        "data": {
+          "page": "Page to remove"
+        }
+      },
+      "page": {
+        "title": "Tile page",
+        "description": "Up to 4 tiles. A touch on a tile toggles the entity (lights, switches...), runs scenes and scripts, presses buttons. Sensors are display only.",
+        "data": {
+          "title": "Page title",
+          "icon": "Icon in the bottom bar"
+        },
+        "sections": {
+          "tile_1": {
+            "name": "Tile 1",
+            "data": {
+              "entity_id": "Entity",
+              "name": "Name (optional)",
+              "icon": "Icon (optional)",
+              "color": "Colour when active"
+            },
+            "data_description": {
+              "entity_id": "Leave empty to hide this tile.",
+              "name": "Defaults to the entity name.",
+              "icon": "Defaults to the entity icon."
+            }
+          },
+          "tile_2": {
+            "name": "Tile 2",
+            "data": {
+              "entity_id": "Entity",
+              "name": "Name (optional)",
+              "icon": "Icon (optional)",
+              "color": "Colour when active"
+            },
+            "data_description": {
+              "entity_id": "Leave empty to hide this tile.",
+              "name": "Defaults to the entity name.",
+              "icon": "Defaults to the entity icon."
+            }
+          },
+          "tile_3": {
+            "name": "Tile 3",
+            "data": {
+              "entity_id": "Entity",
+              "name": "Name (optional)",
+              "icon": "Icon (optional)",
+              "color": "Colour when active"
+            },
+            "data_description": {
+              "entity_id": "Leave empty to hide this tile.",
+              "name": "Defaults to the entity name.",
+              "icon": "Defaults to the entity icon."
+            }
+          },
+          "tile_4": {
+            "name": "Tile 4",
+            "data": {
+              "entity_id": "Entity",
+              "name": "Name (optional)",
+              "icon": "Icon (optional)",
+              "color": "Colour when active"
+            },
+            "data_description": {
+              "entity_id": "Leave empty to hide this tile.",
+              "name": "Defaults to the entity name.",
+              "icon": "Defaults to the entity icon."
+            }
+          }
+        }
+      },
+      "display": {
+        "title": "Display settings",
+        "data": {
+          "show_clock": "Show the time",
+          "header_entity": "Sensor shown next to the time (optional)",
+          "sleep_minutes": "Turn the screen off after",
+          "auto_brightness": "Automatic brightness (light sensor)",
+          "invert_colors": "Invert colours",
+          "rotate_180": "Rotate 180°"
+        },
+        "data_description": {
+          "sleep_minutes": "0 = never. A touch wakes the screen up.",
+          "invert_colors": "Turn on if the colours look like a negative (some board variants).",
+          "header_entity": "For example an outdoor temperature."
+        }
+      }
+    },
+    "error": {
+      "no_tiles": "Choose at least one entity."
+    }
+  },
+  "selector": {
+    "color": {
+      "options": {
+        "auto": "Automatic (by type)",
+        "amber": "Amber",
+        "yellow": "Yellow",
+        "orange": "Orange",
+        "deep-orange": "Deep orange",
+        "red": "Red",
+        "pink": "Pink",
+        "purple": "Purple",
+        "indigo": "Indigo",
+        "blue": "Blue",
+        "light-blue": "Light blue",
+        "cyan": "Cyan",
+        "teal": "Teal",
+        "green": "Green",
+        "light-green": "Light green",
+        "grey": "Grey"
+      }
+    }
+  },
+  "entity": {
+    "light": {
+      "backlight": {
+        "name": "Backlight"
+      },
+      "led": {
+        "name": "LED"
+      }
+    },
+    "select": {
+      "page": {
+        "name": "Page shown"
+      }
+    },
+    "sensor": {
+      "ambient_light": {
+        "name": "Ambient light"
+      }
+    },
+    "button": {
+      "restart": {
+        "name": "Restart"
+      }
+    }
+  }
+}

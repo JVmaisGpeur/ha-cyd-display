@@ -1,0 +1,413 @@
+#include "ui.h"
+
+#include <Arduino.h>
+
+#include <map>
+#include <string>
+#include <vector>
+
+#include "mbedtls/base64.h"
+
+LV_FONT_DECLARE(roboto_12);
+LV_FONT_DECLARE(roboto_14);
+LV_FONT_DECLARE(roboto_22);
+
+/* Colours of the Home Assistant dark theme */
+#define C_BG 0x111111
+#define C_CARD 0x1c1c1c
+#define C_CARD_PRESSED 0x2c2c2c
+#define C_OFF 0x2a2a2a
+#define C_TEXT 0xe1e1e1
+#define C_TEXT2 0x9b9b9b
+#define C_ACCENT 0x03a9f4
+#define C_NAV_OFF 0x777777
+#define C_ARC_BG 0x333333
+
+#define SCREEN_W 320
+#define SCREEN_H 240
+#define HEADER_H 24
+#define NAV_H 34
+#define CONTENT_H (SCREEN_H - HEADER_H - NAV_H)
+#define MAX_PAGES 8
+#define TILES_PER_PAGE 4
+#define ENERGY_CARDS 3
+
+enum PageType { PAGE_ENERGY, PAGE_TILES };
+
+struct TileUi {
+  lv_obj_t *card = nullptr;
+  lv_obj_t *circle = nullptr;
+  lv_obj_t *img = nullptr;
+  lv_obj_t *name = nullptr;
+  lv_obj_t *state = nullptr;
+  lv_color_t color;
+};
+
+struct PageUi {
+  PageType type = PAGE_TILES;
+  lv_obj_t *cont = nullptr;
+  std::string title;
+  /* energy */
+  lv_obj_t *arc = nullptr;
+  lv_obj_t *gauge_value = nullptr;
+  lv_obj_t *gauge_sub = nullptr;
+  lv_obj_t *card_value[ENERGY_CARDS] = {nullptr, nullptr, nullptr};
+  /* tiles */
+  TileUi tiles[TILES_PER_PAGE];
+};
+
+struct Icon {
+  lv_img_dsc_t dsc;
+  uint8_t *data;
+};
+
+static std::map<std::string, Icon *> g_icons;
+static std::vector<PageUi> g_pages;
+static std::vector<lv_obj_t *> g_nav_imgs;
+static int g_current = 0;
+
+static lv_obj_t *g_scr, *g_hdr_title, *g_hdr_right, *g_content, *g_nav;
+static lv_obj_t *g_msg, *g_msg_title, *g_msg_l1, *g_msg_l2;
+static ui_press_cb_t g_on_press = nullptr;
+static ui_page_cb_t g_on_page = nullptr;
+
+/* ---------- helpers ---------- */
+
+static lv_obj_t *make_box(lv_obj_t *parent, int x, int y, int w, int h, uint32_t bg, int radius) {
+  lv_obj_t *o = lv_obj_create(parent);
+  lv_obj_remove_style_all(o);
+  lv_obj_set_pos(o, x, y);
+  lv_obj_set_size(o, w, h);
+  lv_obj_set_style_bg_color(o, lv_color_hex(bg), 0);
+  lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(o, radius, 0);
+  lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE);
+  return o;
+}
+
+static lv_obj_t *make_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, const char *text) {
+  lv_obj_t *l = lv_label_create(parent);
+  lv_obj_set_style_text_font(l, font, 0);
+  lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+  lv_label_set_text(l, text ? text : "");
+  return l;
+}
+
+static lv_color_t parse_color(const char *s, uint32_t fallback) {
+  if (!s || s[0] != '#' || strlen(s) < 7) return lv_color_hex(fallback);
+  return lv_color_hex(strtoul(s + 1, nullptr, 16));
+}
+
+/* Icon background: the entity colour faded into the card colour (like HA tiles). */
+static lv_color_t faded(lv_color_t c) { return lv_color_mix(c, lv_color_hex(C_CARD), 64); }
+
+static const lv_img_dsc_t *icon_get(const char *key) {
+  if (!key || !*key) return nullptr;
+  auto it = g_icons.find(key);
+  return it == g_icons.end() ? nullptr : &it->second->dsc;
+}
+
+static lv_obj_t *make_icon(lv_obj_t *parent, const char *key, lv_color_t color) {
+  lv_obj_t *img = lv_img_create(parent);
+  const lv_img_dsc_t *d = icon_get(key);
+  if (d) lv_img_set_src(img, d);
+  lv_obj_set_style_img_recolor(img, color, 0);
+  lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
+  lv_obj_center(img);
+  return img;
+}
+
+bool icons_put(const char *key, int size, const char *b64) {
+  if (!key || !b64 || size <= 0 || size > 64) return false;
+  size_t need = (size_t)size * size;
+  size_t olen = 0;
+  uint8_t *buf = (uint8_t *)malloc(need);
+  if (!buf) return false;
+  if (mbedtls_base64_decode(buf, need, &olen, (const unsigned char *)b64, strlen(b64)) != 0 || olen != need) {
+    free(buf);
+    return false;
+  }
+  Icon *ic;
+  auto it = g_icons.find(key);
+  if (it != g_icons.end()) {
+    ic = it->second;
+    lv_img_cache_invalidate_src(&ic->dsc);
+    free(ic->data);
+  } else {
+    ic = new Icon();
+    g_icons[key] = ic;
+  }
+  ic->data = buf;
+  memset(&ic->dsc, 0, sizeof(ic->dsc));
+  ic->dsc.header.cf = LV_IMG_CF_ALPHA_8BIT;
+  ic->dsc.header.always_zero = 0;
+  ic->dsc.header.w = size;
+  ic->dsc.header.h = size;
+  ic->dsc.data_size = need;
+  ic->dsc.data = buf;
+  return true;
+}
+
+/* ---------- events ---------- */
+
+static void tile_clicked(lv_event_t *e) {
+  intptr_t code = (intptr_t)lv_event_get_user_data(e);
+  if (g_on_press) g_on_press((int)(code >> 8), (int)(code & 0xff));
+}
+
+static void nav_clicked(lv_event_t *e) {
+  int page = (int)(intptr_t)lv_event_get_user_data(e);
+  ui_show_page(page);
+  if (g_on_page) g_on_page(page);
+}
+
+static void gesture_cb(lv_event_t *e) {
+  if (g_pages.size() < 2 || ui_message_visible()) return;
+  lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
+  int n = (int)g_pages.size();
+  int next = g_current;
+  if (dir == LV_DIR_LEFT) next = (g_current + 1) % n;
+  else if (dir == LV_DIR_RIGHT) next = (g_current + n - 1) % n;
+  else return;
+  ui_show_page(next);
+  if (g_on_page) g_on_page(next);
+}
+
+/* ---------- init / messages ---------- */
+
+void ui_init(ui_press_cb_t on_press, ui_page_cb_t on_page) {
+  g_on_press = on_press;
+  g_on_page = on_page;
+
+  g_scr = lv_scr_act();
+  lv_obj_set_style_bg_color(g_scr, lv_color_hex(C_BG), 0);
+  lv_obj_set_style_bg_opa(g_scr, LV_OPA_COVER, 0);
+  lv_obj_clear_flag(g_scr, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_event_cb(g_scr, gesture_cb, LV_EVENT_GESTURE, nullptr);
+
+  g_hdr_title = make_label(g_scr, &roboto_12, C_TEXT2, "");
+  lv_obj_set_pos(g_hdr_title, 10, 5);
+  g_hdr_right = make_label(g_scr, &roboto_12, C_TEXT2, "");
+  lv_obj_align(g_hdr_right, LV_ALIGN_TOP_RIGHT, -10, 5);
+
+  g_content = make_box(g_scr, 0, HEADER_H, SCREEN_W, CONTENT_H, C_BG, 0);
+  g_nav = make_box(g_scr, 0, SCREEN_H - NAV_H, SCREEN_W, NAV_H, C_CARD, 0);
+
+  g_msg = make_box(g_scr, 0, 0, SCREEN_W, SCREEN_H, C_BG, 0);
+  g_msg_title = make_label(g_msg, &roboto_22, C_TEXT, "");
+  lv_obj_align(g_msg_title, LV_ALIGN_TOP_MID, 0, 40);
+  g_msg_l1 = make_label(g_msg, &roboto_14, C_TEXT, "");
+  g_msg_l2 = make_label(g_msg, &roboto_12, C_TEXT2, "");
+  lv_obj_t *lines[] = {g_msg_l1, g_msg_l2};
+  for (lv_obj_t *l : lines) {
+    lv_obj_set_width(l, SCREEN_W - 30);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+  }
+  lv_obj_align(g_msg_l1, LV_ALIGN_TOP_MID, 0, 90);
+  lv_obj_align(g_msg_l2, LV_ALIGN_TOP_MID, 0, 160);
+}
+
+void ui_show_message(const char *title, const char *line1, const char *line2) {
+  lv_label_set_text(g_msg_title, title ? title : "");
+  lv_label_set_text(g_msg_l1, line1 ? line1 : "");
+  lv_label_set_text(g_msg_l2, line2 ? line2 : "");
+  lv_obj_clear_flag(g_msg, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_move_foreground(g_msg);
+}
+
+void ui_hide_message() { lv_obj_add_flag(g_msg, LV_OBJ_FLAG_HIDDEN); }
+
+bool ui_message_visible() { return !lv_obj_has_flag(g_msg, LV_OBJ_FLAG_HIDDEN); }
+
+void ui_set_header(const char *text) { lv_label_set_text(g_hdr_right, text ? text : ""); }
+
+/* ---------- page builders ---------- */
+
+static void build_energy(PageUi &pu, JsonObject p) {
+  pu.type = PAGE_ENERGY;
+  lv_color_t green = lv_color_hex(0x4caf50);
+
+  /* Battery gauge card */
+  lv_obj_t *card = make_box(pu.cont, 8, 4, 130, 172, C_CARD, 12);
+  lv_obj_t *arc = lv_arc_create(card);
+  lv_obj_remove_style_all(arc);
+  lv_obj_set_size(arc, 104, 104);
+  lv_obj_align(arc, LV_ALIGN_TOP_MID, 0, 10);
+  lv_arc_set_bg_angles(arc, 135, 45);
+  lv_arc_set_range(arc, 0, 100);
+  lv_arc_set_value(arc, 0);
+  lv_obj_clear_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_arc_width(arc, 10, LV_PART_MAIN);
+  lv_obj_set_style_arc_color(arc, lv_color_hex(C_ARC_BG), LV_PART_MAIN);
+  lv_obj_set_style_arc_rounded(arc, true, LV_PART_MAIN);
+  lv_obj_set_style_arc_width(arc, 10, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_color(arc, green, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_rounded(arc, true, LV_PART_INDICATOR);
+  pu.arc = arc;
+
+  pu.gauge_value = make_label(arc, &roboto_22, C_TEXT, "—");
+  lv_obj_center(pu.gauge_value);
+
+  lv_obj_t *lbl = make_label(card, &roboto_12, C_TEXT2, p["gauge_label"] | "");
+  lv_obj_align(lbl, LV_ALIGN_TOP_MID, 0, 118);
+  pu.gauge_sub = make_label(card, &roboto_14, C_TEXT, "");
+  lv_obj_align(pu.gauge_sub, LV_ALIGN_TOP_MID, 0, 138);
+
+  /* Solar / home / grid cards */
+  JsonArray cards = p["cards"].as<JsonArray>();
+  for (int i = 0; i < ENERGY_CARDS; i++) {
+    JsonObject c = cards[i];
+    const char *label = c["label"] | "";
+    lv_obj_t *box = make_box(pu.cont, 146, 4 + i * 60, 166, 52, C_CARD, 12);
+    if (!*label) lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
+    lv_color_t col = parse_color(c["color"] | "", C_ACCENT);
+    lv_obj_t *circle = make_box(box, 10, 11, 30, 30, 0, 15);
+    lv_obj_set_style_bg_color(circle, faded(col), 0);
+    make_icon(circle, c["icon"] | "", col);
+    lv_obj_t *l = make_label(box, &roboto_12, C_TEXT2, label);
+    lv_obj_set_pos(l, 50, 7);
+    pu.card_value[i] = make_label(box, &roboto_14, C_TEXT, "—");
+    lv_obj_set_pos(pu.card_value[i], 50, 25);
+  }
+}
+
+static void build_tiles(PageUi &pu, JsonObject p, int page_index) {
+  pu.type = PAGE_TILES;
+  JsonArray tiles = p["tiles"].as<JsonArray>();
+  for (int i = 0; i < TILES_PER_PAGE; i++) {
+    JsonObject t = tiles[i];
+    TileUi &tu = pu.tiles[i];
+    const char *name = t["name"] | "";
+    int x = 8 + (i % 2) * 156;
+    int y = 4 + (i / 2) * 90;
+    tu.color = parse_color(t["color"] | "", C_ACCENT);
+    tu.card = make_box(pu.cont, x, y, 148, 82, C_CARD, 12);
+    if (t.isNull() || !*name) {
+      lv_obj_add_flag(tu.card, LV_OBJ_FLAG_HIDDEN);
+      continue;
+    }
+    lv_obj_add_flag(tu.card, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(tu.card, lv_color_hex(C_CARD_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_event_cb(tu.card, tile_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)((page_index << 8) | i));
+
+    tu.circle = make_box(tu.card, 10, 24, 34, 34, C_OFF, 17);
+    tu.img = make_icon(tu.circle, t["icon"] | "", lv_color_hex(C_TEXT2));
+
+    tu.name = make_label(tu.card, &roboto_14, C_TEXT, name);
+    lv_obj_set_width(tu.name, 88);
+    lv_label_set_long_mode(tu.name, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(tu.name, 52, 22);
+
+    tu.state = make_label(tu.card, &roboto_12, C_TEXT2, "");
+    lv_obj_set_width(tu.state, 88);
+    lv_label_set_long_mode(tu.state, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(tu.state, 52, 43);
+  }
+}
+
+void ui_build(JsonDocument &doc) {
+  lv_obj_clean(g_content);
+  lv_obj_clean(g_nav);
+  g_pages.clear();
+  g_nav_imgs.clear();
+
+  JsonArray pages = doc["pages"].as<JsonArray>();
+  int n = 0;
+  for (JsonObject p : pages) {
+    if (n >= MAX_PAGES) break;
+    PageUi pu;
+    pu.title = p["title"] | "";
+    pu.cont = make_box(g_content, 0, 0, SCREEN_W, CONTENT_H, C_BG, 0);
+    lv_obj_add_flag(pu.cont, LV_OBJ_FLAG_HIDDEN);
+    const char *type = p["type"] | "tiles";
+    if (strcmp(type, "energy") == 0) build_energy(pu, p);
+    else build_tiles(pu, p, n);
+    g_pages.push_back(pu);
+    n++;
+  }
+
+  int idx = 0;
+  for (JsonObject p : pages) {
+    if (idx >= n) break;
+    int w = SCREEN_W / n;
+    lv_obj_t *btn = make_box(g_nav, idx * w, 0, w, NAV_H, C_CARD, 0);
+    lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(C_CARD_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_event_cb(btn, nav_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)idx);
+    g_nav_imgs.push_back(make_icon(btn, p["nav"] | "", lv_color_hex(C_NAV_OFF)));
+    idx++;
+  }
+
+  if (n == 0) {
+    lv_label_set_text(g_hdr_title, "");
+    ui_show_message(doc["empty_title"] | "", doc["empty_text"] | "", "");
+    return;
+  }
+  ui_hide_message();
+  int start = doc["start"] | 0;
+  if (start < 0 || start >= n) start = 0;
+  ui_show_page(start);
+}
+
+void ui_show_page(int page) {
+  if (page < 0 || page >= (int)g_pages.size()) return;
+  for (size_t i = 0; i < g_pages.size(); i++) {
+    if ((int)i == page) lv_obj_clear_flag(g_pages[i].cont, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(g_pages[i].cont, LV_OBJ_FLAG_HIDDEN);
+  }
+  for (size_t i = 0; i < g_nav_imgs.size(); i++) {
+    lv_obj_set_style_img_recolor(g_nav_imgs[i], lv_color_hex((int)i == page ? C_ACCENT : C_NAV_OFF), 0);
+  }
+  lv_label_set_text(g_hdr_title, g_pages[page].title.c_str());
+  g_current = page;
+}
+
+int ui_current_page() { return g_current; }
+int ui_page_count() { return (int)g_pages.size(); }
+
+/* ---------- live updates ---------- */
+
+void ui_update(JsonDocument &doc) {
+  int p = doc["p"] | -1;
+  if (p < 0 || p >= (int)g_pages.size()) return;
+  PageUi &pu = g_pages[p];
+
+  if (pu.type == PAGE_ENERGY) {
+    JsonObject g = doc["gauge"];
+    if (!g.isNull()) {
+      int pct = g["pct"] | 0;
+      lv_arc_set_value(pu.arc, constrain(pct, 0, 100));
+      lv_color_t col = parse_color(g["color"] | "", 0x4caf50);
+      lv_obj_set_style_arc_color(pu.arc, col, LV_PART_INDICATOR);
+      lv_label_set_text(pu.gauge_value, g["text"] | "—");
+      lv_label_set_text(pu.gauge_sub, g["sub"] | "");
+      lv_obj_set_style_text_color(pu.gauge_sub, col, 0);
+    }
+    JsonArray cards = doc["cards"].as<JsonArray>();
+    for (int i = 0; i < ENERGY_CARDS && i < (int)cards.size(); i++) {
+      lv_label_set_text(pu.card_value[i], cards[i] | "—");
+    }
+    return;
+  }
+
+  for (JsonObject t : doc["tiles"].as<JsonArray>()) {
+    int i = t["i"] | -1;
+    if (i < 0 || i >= TILES_PER_PAGE) continue;
+    TileUi &tu = pu.tiles[i];
+    if (!tu.img) continue;
+    const char *color = t["color"];
+    if (color) tu.color = parse_color(color, C_ACCENT);
+    const char *key = t["k"];
+    if (key) {
+      const lv_img_dsc_t *d = icon_get(key);
+      if (d && lv_img_get_src(tu.img) != d) lv_img_set_src(tu.img, d);
+    }
+    bool on = t["on"] | false;
+    lv_obj_set_style_bg_color(tu.circle, on ? faded(tu.color) : lv_color_hex(C_OFF), 0);
+    lv_obj_set_style_img_recolor(tu.img, on ? tu.color : lv_color_hex(C_TEXT2), 0);
+    const char *state = t["state"];
+    if (state) lv_label_set_text(tu.state, state);
+  }
+}

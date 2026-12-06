@@ -1,0 +1,7 @@
+# Changelog
+
+## 1.0.0 – première version / first release
+- **Firmware de l'écran** ESP32-2432S028 (« Cheap Yellow Display ») : interface au style de l'application Home Assistant (LVGL), polices Roboto avec accents, Wi-Fi configuré depuis le téléphone, détection automatique par Home Assistant, mise à jour par la page web de l'écran. Deux versions : carte d'origine et variante à 2 ports USB. / Screen firmware with a Home Assistant-style UI, Wi-Fi setup from a phone, automatic discovery, web update page; original and 2-USB boards.
+- **Intégration** : tout se règle depuis Home Assistant (Configurer) : page Énergie (batterie, solaire, maison, réseau), pages de 4 tuiles (entité, nom, icône, couleur), heure et capteur d'en-tête, mise en veille, luminosité automatique, inversion des couleurs, rotation. / Everything is set up from Home Assistant: energy page, 4-tile pages, header, sleep, auto brightness, colour inversion, rotation.
+- **Entités** : rétroéclairage, LED RVB, page affichée, luminosité ambiante, redémarrage ; événement `cyd_display_tile_pressed`. / Backlight, RGB LED, page select, ambient light, restart; tile press event.
+- **Tests** sans Home Assistant installé, lancés à chaque envoi : logique, formulaires, cohérence intégration ↔ firmware, données personnelles, compatibilité HA, et interface réelle de l'écran compilée pour PC (captures d'écran). / Tests run on every push, including the real screen UI compiled for PC.
