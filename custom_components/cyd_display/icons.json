@@ -21,6 +21,9 @@
     "switch": {
       "auto_brightness": {
         "default": "mdi:brightness-auto"
+      },
+      "wake_on_hand": {
+        "default": "mdi:hand-wave"
       }
     },
     "number": {
@@ -29,6 +32,9 @@
       },
       "sleep_minutes": {
         "default": "mdi:sleep"
+      },
+      "hand_threshold": {
+        "default": "mdi:tune-vertical"
       }
     }
   }

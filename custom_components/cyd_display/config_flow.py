@@ -39,6 +39,7 @@ from .const import (
     DOMAIN,
     MAX_PAGES,
     OPT_DISPLAY,
+    HAND_THRESHOLD_DEFAULT,
     OPT_ENERGY,
     OPT_PAGES,
     TILES_PER_PAGE,
@@ -288,8 +289,9 @@ class CydOptionsFlow(OptionsFlow):
         cur = self.opts[OPT_DISPLAY]
         if user_input is not None:
             data = {k: v for k, v in user_input.items() if v not in (None, "")}
-            if "sleep_minutes" in data:
-                data["sleep_minutes"] = int(data["sleep_minutes"])
+            for key in ("sleep_minutes", "hand_threshold"):
+                if key in data:
+                    data[key] = int(data[key])
             self.opts[OPT_DISPLAY] = data
             return await self.async_step_init()
         schema = vol.Schema(
@@ -309,6 +311,10 @@ class CydOptionsFlow(OptionsFlow):
                     NumberSelectorConfig(
                         min=0, max=240, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="min"
                     )
+                ),
+                vol.Optional("wake_on_hand", default=cur.get("wake_on_hand", False)): BooleanSelector(),
+                vol.Optional("hand_threshold", default=cur.get("hand_threshold", HAND_THRESHOLD_DEFAULT)): NumberSelector(
+                    NumberSelectorConfig(min=5, max=500, step=1, mode=NumberSelectorMode.BOX)
                 ),
                 vol.Optional("auto_brightness", default=cur.get("auto_brightness", False)): BooleanSelector(),
                 vol.Optional("invert_colors", default=cur.get("invert_colors", False)): BooleanSelector(),

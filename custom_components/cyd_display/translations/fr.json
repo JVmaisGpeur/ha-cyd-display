@@ -141,6 +141,8 @@
           "show_clock": "Afficher l'heure",
           "header_entity": "Capteur affiché à côté de l'heure (facultatif)",
           "sleep_minutes": "Éteindre l'écran après",
+          "wake_on_hand": "Réveil à l'approche de la main (capteur de lumière)",
+          "hand_threshold": "Seuil de détection d'approche",
           "auto_brightness": "Luminosité automatique (capteur de lumière)",
           "invert_colors": "Inverser les couleurs",
           "rotate_180": "Rotation à 180°",
@@ -154,7 +156,9 @@
           "header_entity": "Par exemple une température extérieure ou la période tarifaire (les codes courts s'affichent en majuscules : HC, HP).",
           "tempo_today": "Capteur dont l'état contient bleu, blanc ou rouge : affiché en pastille de couleur dans l'en-tête.",
           "tempo_tomorrow": "Deuxième pastille, à droite de celle du jour.",
-          "settings_page": "Ajoute une page avec la luminosité, la luminosité automatique et la mise en veille. Elle prend la place d'une page de tuiles."
+          "settings_page": "Ajoute une page avec la luminosité, la luminosité automatique et la mise en veille. Elle prend la place d'une page de tuiles.",
+          "wake_on_hand": "Écran en veille : passer la main devant le capteur de lumière le rallume, sans le toucher. Éteindre la lumière de la pièce peut aussi le réveiller un instant.",
+          "hand_threshold": "Hausse de la valeur brute du capteur de lumière (attribut « raw » de Luminosité ambiante) qui réveille l'écran. Plus bas = plus sensible ; plus haut = moins de réveils intempestifs. Par défaut 20."
         }
       }
     },
@@ -217,6 +221,9 @@
     "switch": {
       "auto_brightness": {
         "name": "Luminosité automatique"
+      },
+      "wake_on_hand": {
+        "name": "Réveil à l'approche de la main"
       }
     },
     "number": {
@@ -225,6 +232,9 @@
       },
       "sleep_minutes": {
         "name": "Mise en veille après"
+      },
+      "hand_threshold": {
+        "name": "Seuil de détection d'approche"
       }
     },
     "update": {

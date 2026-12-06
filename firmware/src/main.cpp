@@ -84,6 +84,8 @@ struct Settings {
   bool rotate180 = false;
   bool autoBrightness = false;
   uint16_t sleepMinutes = 0;
+  bool wakeOnHand = false; /* wake when the light sensor sees a hand's shadow */
+  uint16_t handThreshold = 20; /* rise of the raw reading that counts as a hand */
 } cfg;
 
 static bool sleeping = false;
@@ -94,6 +96,13 @@ static float lightSmooth = -1;
 #define LDR_DARK_MIN 300
 static uint16_t lightRaw = 0;
 static uint16_t ldrDark = LDR_DARK_MIN;
+/* Wake on approach: while the screen is dark, a hand near the sensor makes the
+   reading rise quickly above its slow-moving baseline. */
+#define HAND_PERIOD_MS 100
+#define HAND_SETTLE_MS 2000 /* ignore readings while the backlight dies out */
+static float handBase = -1;
+static uint8_t handHits = 0;
+static uint32_t darkSince = 0;
 static int clients = 0;
 static bool stateDirty = true;
 
@@ -179,6 +188,8 @@ static void loadSettings() {
   cfg.rotate180 = prefs.getBool("rot", false);
   cfg.autoBrightness = prefs.getBool("abl", false);
   cfg.sleepMinutes = prefs.getUShort("slp", 0);
+  cfg.wakeOnHand = prefs.getBool("hnd", false);
+  cfg.handThreshold = prefs.getUShort("hth", 20);
   lang = prefs.getString("lang", "fr");
 }
 
@@ -254,13 +265,20 @@ static void onSetting(const char *key, int value, bool final) {
     cfg.sleepMinutes = max(0, value);
     prefs.putUShort("slp", cfg.sleepMinutes);
     doc["slp"] = cfg.sleepMinutes;
+  } else if (!strcmp(key, "hnd")) {
+    cfg.wakeOnHand = value != 0;
+    prefs.putBool("hnd", cfg.wakeOnHand);
+    doc["hnd"] = cfg.wakeOnHand;
   } else {
     return;
   }
   sendJson(doc); /* kept in the integration options */
 }
 
-static void syncSettings() { ui_settings_sync(cfg.brightness, cfg.autoBrightness, cfg.sleepMinutes); }
+static void syncSettings() {
+  ui_settings_sync(cfg.brightness, cfg.autoBrightness, cfg.sleepMinutes, cfg.wakeOnHand);
+  ui_set_info(FW_VERSION, WiFi.localIP().toString().c_str()); /* settings page, Information card */
+}
 
 static void showWaiting() {
   String l1 = String(tr("En attente de Home Assistant", "Waiting for Home Assistant"));
@@ -280,6 +298,10 @@ static void handleMessage(uint8_t *payload, size_t len) {
     cfg.rotate180 = doc["rot"] | cfg.rotate180;
     cfg.autoBrightness = doc["abl"] | cfg.autoBrightness;
     cfg.sleepMinutes = doc["slp"] | cfg.sleepMinutes;
+    cfg.wakeOnHand = doc["hnd"] | cfg.wakeOnHand;
+    cfg.handThreshold = constrain((int)(doc["hth"] | (int)cfg.handThreshold), 5, 500);
+    prefs.putBool("hnd", cfg.wakeOnHand);
+    prefs.putUShort("hth", cfg.handThreshold);
     lang = (const char *)(doc["lang"] | lang.c_str());
     prefs.putBool("inv", cfg.invert);
     prefs.putBool("rot", cfg.rotate180);
@@ -482,6 +504,37 @@ void setup() {
   lastActivity = millis();
 }
 
+static void checkHand(uint32_t now) {
+  static uint32_t lastHand = 0;
+  bool dark = sleeping || !cfg.backlightOn;
+  if (!cfg.wakeOnHand || !dark) {
+    darkSince = 0;
+    handBase = -1;
+    handHits = 0;
+    return;
+  }
+  if (!darkSince) darkSince = now;
+  if (now - darkSince < HAND_SETTLE_MS || now - lastHand < HAND_PERIOD_MS) return;
+  lastHand = now;
+  uint32_t sum = 0;
+  for (int i = 0; i < 4; i++) sum += analogRead(PIN_LDR);
+  float raw = sum / 4.0f;
+  if (handBase < 0) {
+    handBase = raw;
+    return;
+  }
+  float rise = raw - handBase;
+  if (rise > cfg.handThreshold) {
+    if (++handHits >= 2) { /* two readings in a row: not a glitch */
+      handHits = 0;
+      wakeScreen();
+    }
+    return; /* keep the baseline while the shadow is there */
+  }
+  handHits = 0;
+  handBase = handBase * 0.95f + raw * 0.05f; /* follows slow changes (daylight) */
+}
+
 void loop() {
   static uint32_t lastSlow = 0;
   static uint32_t lastState = 0;
@@ -491,6 +544,7 @@ void loop() {
   http.handleClient();
 
   uint32_t now = millis();
+  checkHand(now);
   if (now - lastSlow >= 1000) {
     lastSlow = now;
     /* The LDR reads ~0 in bright light and only a few hundred when covered,

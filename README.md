@@ -75,6 +75,8 @@ Paramètres → Appareils et services → CYD Display → **Configurer** :
 | Capteur **Luminosité ambiante** | Valeur relative du capteur de lumière (0 = sombre, 100 % = clair), valeur brute en attribut `raw` |
 | Interrupteur **Luminosité automatique** | Active ou non le réglage par le capteur de lumière |
 | Nombre **Luminosité** | Curseur de luminosité de l'écran (avec la luminosité automatique : niveau en pleine lumière) |
+| Interrupteur **Réveil à l'approche de la main** | Écran en veille : une main devant le capteur de lumière le rallume, sans le toucher |
+| Nombre **Seuil de détection d'approche** | Hausse de la valeur brute du capteur (attribut `raw`) qui réveille l'écran : plus bas = plus sensible (20 par défaut) |
 | Nombre **Mise en veille après** | Minutes sans appui avant d'éteindre l'écran (0 = jamais). Un appui le rallume |
 | Bouton **Redémarrer** | Redémarre l'écran |
 | Mise à jour **Firmware de l'écran** | Propose la dernière version du firmware et l'installe d'un clic (Paramètres → Mises à jour) |

@@ -1,4 +1,4 @@
-"""Automatic brightness on/off, kept in the integration options."""
+"""Display settings shown as switches, kept in the integration options."""
 
 from __future__ import annotations
 
@@ -16,22 +16,23 @@ from .entity import CydEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: CydConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    async_add_entities([CydAutoBrightness(entry.runtime_data, "auto_brightness")])
+    display = entry.runtime_data
+    async_add_entities([CydOptionSwitch(display, "auto_brightness"), CydOptionSwitch(display, "wake_on_hand")])
 
 
-class CydAutoBrightness(CydEntity, SwitchEntity):
-    """Same setting as « Luminosité automatique » in Configurer → Réglages d'affichage."""
+class CydOptionSwitch(CydEntity, SwitchEntity):
+    """Same setting as in Configurer → Réglages d'affichage (key = option name)."""
 
     _attr_entity_category = EntityCategory.CONFIG
 
     @property
     def is_on(self) -> bool:
-        return bool(self._display.display_option("auto_brightness", False))
+        return bool(self._display.display_option(self._attr_translation_key, False))
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        self._display.set_display_option("auto_brightness", True)
+        self._display.set_display_option(self._attr_translation_key, True)
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        self._display.set_display_option("auto_brightness", False)
+        self._display.set_display_option(self._attr_translation_key, False)
         self.async_write_ha_state()

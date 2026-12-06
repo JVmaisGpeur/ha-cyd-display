@@ -15,6 +15,7 @@ OPT_PAGES = "pages"
 OPT_DISPLAY = "display"
 
 TILES_PER_PAGE = 4
+HAND_THRESHOLD_DEFAULT = 20  # rise of the raw light reading that wakes the screen
 MAX_PAGES = 8  # including the energy page
 
 # Icon sizes (pixels) rendered for the screen
@@ -106,6 +107,10 @@ SCREEN_TEXT: dict[str, dict[str, str]] = {
         "auto_brightness": "Luminosité automatique",
         "sleep": "Mise en veille",
         "never": "Jamais",
+        "info": "Informations",
+        "version": "Version",
+        "ip": "Adresse IP",
+        "wake_hand": "Réveil à l'approche",
         "empty_title": "Écran prêt",
         "empty_text": (
             "Dans Home Assistant : Paramètres > Appareils et services > "
@@ -126,6 +131,10 @@ SCREEN_TEXT: dict[str, dict[str, str]] = {
         "auto_brightness": "Automatic brightness",
         "sleep": "Sleep after",
         "never": "Never",
+        "info": "Information",
+        "version": "Version",
+        "ip": "IP address",
+        "wake_hand": "Wake on approach",
         "empty_title": "Display ready",
         "empty_text": (
             "In Home Assistant: Settings > Devices & services > "

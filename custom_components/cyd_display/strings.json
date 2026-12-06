@@ -141,6 +141,8 @@
           "show_clock": "Show the time",
           "header_entity": "Sensor shown next to the time (optional)",
           "sleep_minutes": "Turn the screen off after",
+          "wake_on_hand": "Wake when a hand comes near (light sensor)",
+          "hand_threshold": "Approach detection threshold",
           "auto_brightness": "Automatic brightness (light sensor)",
           "invert_colors": "Invert colours",
           "rotate_180": "Rotate 180°",
@@ -154,7 +156,9 @@
           "header_entity": "For example an outdoor temperature or the tariff period (short codes are shown in capitals: HC, HP).",
           "tempo_today": "Sensor whose state contains blue/bleu, white/blanc or red/rouge: shown as a coloured dot in the header.",
           "tempo_tomorrow": "Second dot, right of today's.",
-          "settings_page": "Adds a page with brightness, automatic brightness and sleep delay. It takes the place of one tile page."
+          "settings_page": "Adds a page with brightness, automatic brightness and sleep delay. It takes the place of one tile page.",
+          "wake_on_hand": "While the screen sleeps, a hand in front of the light sensor wakes it without touching. Switching the room light off may also wake it briefly.",
+          "hand_threshold": "Rise of the light sensor's raw reading (\"raw\" attribute of Ambient light) that wakes the screen. Lower = more sensitive; higher = fewer unwanted wake-ups. Default 20."
         }
       }
     },
@@ -217,6 +221,9 @@
     "switch": {
       "auto_brightness": {
         "name": "Automatic brightness"
+      },
+      "wake_on_hand": {
+        "name": "Wake on hand approach"
       }
     },
     "number": {
@@ -225,6 +232,9 @@
       },
       "sleep_minutes": {
         "name": "Sleep after"
+      },
+      "hand_threshold": {
+        "name": "Approach detection threshold"
       }
     },
     "update": {

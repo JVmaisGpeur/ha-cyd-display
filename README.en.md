@@ -38,7 +38,7 @@ Settings → Devices & services → CYD Display → **Configure**: energy page, 
 
 ## Entities
 
-**Backlight** (light), **LED** (RGB light), **Page shown** (select), **Ambient light** (sensor, raw reading in the `raw` attribute), **Restart** (button), **Screen firmware** (update: one-click install of the latest firmware), **Automatic brightness** (switch), **Brightness** (slider), **Sleep after** (minutes, 0 = never; a touch wakes the screen). Each tile press also fires the `cyd_display_tile_pressed` event (`device_id`, `page`, `tile`, `entity_id`).
+**Backlight** (light), **LED** (RGB light), **Page shown** (select), **Ambient light** (sensor, raw reading in the `raw` attribute), **Restart** (button), **Screen firmware** (update: one-click install of the latest firmware), **Automatic brightness** (switch), **Brightness** (slider), **Sleep after** (minutes, 0 = never; a touch wakes the screen), **Wake on hand approach** (switch) with its **Approach detection threshold** (rise of the raw light reading, default 20; lower = more sensitive). Each tile press also fires the `cyd_display_tile_pressed` event (`device_id`, `page`, `tile`, `entity_id`).
 
 ## Known limitations (v1.0.0)
 

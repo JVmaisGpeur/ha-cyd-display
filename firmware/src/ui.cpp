@@ -80,7 +80,11 @@ struct PageUi {
   lv_obj_t *bl_slider = nullptr;
   lv_obj_t *bl_value = nullptr;
   lv_obj_t *abl_switch = nullptr;
+  lv_obj_t *hnd_switch = nullptr;
   lv_obj_t *slp_value = nullptr;
+  lv_obj_t *info_chev = nullptr;
+  lv_obj_t *info_ver = nullptr;
+  lv_obj_t *info_ip = nullptr;
 };
 
 struct Icon {
@@ -103,7 +107,10 @@ static ui_setting_cb_t g_on_setting = nullptr;
 static std::vector<int> g_sleep_steps;
 static std::string g_never = "-";
 static int g_bl = 80, g_slp = 0;
-static bool g_abl = false;
+static bool g_abl = false, g_hnd = false;
+static std::string g_info_version = "-", g_info_ip = "-";
+#define INFO_H_CLOSED 46
+#define INFO_H_OPEN 104
 
 /* ---------- helpers ---------- */
 
@@ -528,14 +535,17 @@ static void settings_refresh() {
     lv_label_set_text(pu.bl_value, buf);
     if (g_abl) lv_obj_add_state(pu.abl_switch, LV_STATE_CHECKED);
     else lv_obj_clear_state(pu.abl_switch, LV_STATE_CHECKED);
+    if (g_hnd) lv_obj_add_state(pu.hnd_switch, LV_STATE_CHECKED);
+    else lv_obj_clear_state(pu.hnd_switch, LV_STATE_CHECKED);
     sleep_text(buf, sizeof(buf), g_slp);
     lv_label_set_text(pu.slp_value, buf);
   }
 }
 
-void ui_settings_sync(int brightness, bool auto_brightness, int sleep_minutes) {
+void ui_settings_sync(int brightness, bool auto_brightness, int sleep_minutes, bool wake_on_hand) {
   g_bl = brightness;
   g_abl = auto_brightness;
+  g_hnd = wake_on_hand;
   g_slp = sleep_minutes;
   settings_refresh();
 }
@@ -550,10 +560,29 @@ static void slider_cb(lv_event_t *e) {
   if (g_on_setting) g_on_setting("bl", g_bl, final);
 }
 
+/* user data: "abl" (automatic brightness) or "hnd" (wake on approach) */
 static void switch_cb(lv_event_t *e) {
-  g_abl = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+  const char *key = (const char *)lv_event_get_user_data(e);
+  bool on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+  if (!strcmp(key, "hnd")) g_hnd = on;
+  else g_abl = on;
   settings_refresh();
-  if (g_on_setting) g_on_setting("abl", g_abl ? 1 : 0, true);
+  if (g_on_setting) g_on_setting(key, on ? 1 : 0, true);
+}
+
+static lv_obj_t *make_switch_card(lv_obj_t *parent, int y, const char *label, const char *key) {
+  lv_obj_t *c = make_box(parent, 8, y, 304, 46, C_CARD, 12);
+  lv_obj_t *l = make_label(c, &roboto_14, C_TEXT, label);
+  lv_obj_align(l, LV_ALIGN_LEFT_MID, 14, 0);
+  lv_obj_t *sw = lv_switch_create(c);
+  lv_obj_set_size(sw, 46, 24);
+  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -14, 0);
+  lv_obj_set_style_bg_color(sw, lv_color_hex(C_ARC_BG), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(sw, lv_color_hex(C_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
+  lv_obj_set_ext_click_area(sw, 10);
+  lv_obj_clear_flag(sw, LV_OBJ_FLAG_GESTURE_BUBBLE);
+  lv_obj_add_event_cb(sw, switch_cb, LV_EVENT_VALUE_CHANGED, (void *)key);
+  return sw;
 }
 
 static void sleep_step_cb(lv_event_t *e) {
@@ -576,6 +605,39 @@ static lv_obj_t *make_step_button(lv_obj_t *parent, int x, const char *text, int
   lv_obj_t *l = make_label(b, &roboto_22, C_TEXT, text);
   lv_obj_center(l);
   return b;
+}
+
+static void info_refresh() {
+  for (PageUi &pu : g_pages) {
+    if (pu.type != PAGE_SETTINGS || !pu.info_ver) continue;
+    lv_label_set_text(pu.info_ver, g_info_version.c_str());
+    lv_label_set_text(pu.info_ip, g_info_ip.c_str());
+  }
+}
+
+void ui_set_info(const char *version, const char *ip) {
+  g_info_version = version && *version ? version : "-";
+  g_info_ip = ip && *ip ? ip : "-";
+  info_refresh();
+}
+
+/* Information card: a tap opens or closes it (drop-down) */
+static void info_clicked(lv_event_t *e) {
+  lv_obj_t *card = lv_event_get_target(e);
+  lv_obj_t *chev = (lv_obj_t *)lv_event_get_user_data(e);
+  bool open = lv_obj_get_height(card) < INFO_H_OPEN;
+  lv_obj_set_height(card, open ? INFO_H_OPEN : INFO_H_CLOSED);
+  lv_label_set_text(chev, open ? LV_SYMBOL_UP : LV_SYMBOL_DOWN);
+  lv_obj_update_layout(card);
+  if (open) lv_obj_scroll_to_view(card, LV_ANIM_ON);
+}
+
+static lv_obj_t *info_row(lv_obj_t *card, int y, const char *name) {
+  lv_obj_t *l = make_label(card, &roboto_14, C_TEXT2, name);
+  lv_obj_set_pos(l, 14, y);
+  lv_obj_t *v = make_label(card, &roboto_14, C_TEXT, "-");
+  lv_obj_align(v, LV_ALIGN_TOP_RIGHT, -14, y);
+  return v;
 }
 
 static void build_settings(PageUi &pu, JsonObject p) {
@@ -608,18 +670,7 @@ static void build_settings(PageUi &pu, JsonObject p) {
   pu.bl_slider = s;
 
   /* Automatic brightness */
-  lv_obj_t *c2 = make_box(pu.cont, 8, 72, 304, 46, C_CARD, 12);
-  lv_obj_t *l2 = make_label(c2, &roboto_14, C_TEXT, labels["abl"] | "");
-  lv_obj_align(l2, LV_ALIGN_LEFT_MID, 14, 0);
-  lv_obj_t *sw = lv_switch_create(c2);
-  lv_obj_set_size(sw, 46, 24);
-  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -14, 0);
-  lv_obj_set_style_bg_color(sw, lv_color_hex(C_ARC_BG), LV_PART_MAIN);
-  lv_obj_set_style_bg_color(sw, accent, LV_PART_INDICATOR | LV_STATE_CHECKED);
-  lv_obj_set_ext_click_area(sw, 10);
-  lv_obj_clear_flag(sw, LV_OBJ_FLAG_GESTURE_BUBBLE);
-  lv_obj_add_event_cb(sw, switch_cb, LV_EVENT_VALUE_CHANGED, nullptr);
-  pu.abl_switch = sw;
+  pu.abl_switch = make_switch_card(pu.cont, 72, labels["abl"] | "", "abl");
 
   /* Sleep delay: − value + */
   lv_obj_t *c3 = make_box(pu.cont, 8, 124, 304, 56, C_CARD, 12);
@@ -631,6 +682,29 @@ static void build_settings(PageUi &pu, JsonObject p) {
   lv_obj_set_style_text_align(pu.slp_value, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_pos(pu.slp_value, 192, 19);
   make_step_button(c3, 256, "+", 1);
+
+  /* Wake when a hand comes near the light sensor (below the screen: scroll) */
+  pu.hnd_switch = make_switch_card(pu.cont, 186, labels["hnd"] | "", "hnd");
+
+  /* Information (drop-down): firmware version and IP address */
+  lv_obj_t *c4 = make_box(pu.cont, 8, 238, 304, INFO_H_CLOSED, C_CARD, 12);
+  lv_obj_add_flag(c4, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_bg_color(c4, lv_color_hex(C_CARD_PRESSED), LV_STATE_PRESSED);
+  lv_obj_set_style_clip_corner(c4, true, 0);
+  lv_obj_t *l4 = make_label(c4, &roboto_14, C_TEXT, labels["info"] | "");
+  lv_obj_set_pos(l4, 14, 14);
+  pu.info_chev = make_label(c4, &lv_font_montserrat_14, C_TEXT2, LV_SYMBOL_DOWN);
+  lv_obj_align(pu.info_chev, LV_ALIGN_TOP_RIGHT, -14, 15);
+  pu.info_ver = info_row(c4, 48, labels["version"] | "Version");
+  pu.info_ip = info_row(c4, 74, labels["ip"] | "IP");
+  lv_obj_add_event_cb(c4, info_clicked, LV_EVENT_CLICKED, pu.info_chev);
+
+  /* The page scrolls vertically to reach the cards below the screen */
+  lv_obj_add_flag(pu.cont, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_flag(pu.cont, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(pu.cont, LV_DIR_VER);
+  lv_obj_set_scrollbar_mode(pu.cont, LV_SCROLLBAR_MODE_ACTIVE);
+  lv_obj_set_style_pad_bottom(pu.cont, 8, 0);
 }
 
 void ui_build(JsonDocument &doc) {
@@ -659,6 +733,7 @@ void ui_build(JsonDocument &doc) {
     n++;
   }
   settings_refresh();
+  info_refresh();
 
   int idx = 0;
   for (JsonObject p : pages) {

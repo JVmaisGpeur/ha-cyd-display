@@ -28,7 +28,8 @@ async def test_push():
     check(kinds.index("layout") > max(i for i, k in enumerate(kinds) if k == "icon"), "les icônes partent avant la mise en page")
     check(kinds[-1] == "hdr" and kinds.count("upd") == 2, "puis les valeurs des 2 pages et l'en-tête")
     cfg = sent[0]
-    check(cfg == {"t": "cfg", "inv": False, "rot": False, "abl": False, "slp": 0, "lang": "fr"}, "réglages par défaut envoyés")
+    check(cfg == {"t": "cfg", "inv": False, "rot": False, "abl": False, "slp": 0, "hnd": False, "hth": 20, "lang": "fr"},
+          "réglages par défaut envoyés")
 
     layout = d.client.of("layout")[0]
     pages = layout["pages"]
@@ -204,9 +205,9 @@ async def test_disconnected():
 
 async def test_brightness_entities():
     from cyd_display.number import CydBrightness
-    from cyd_display.switch import CydAutoBrightness
+    from cyd_display.switch import CydOptionSwitch
     hass, entry, d = make_display(options={"display": {"auto_brightness": False, "show_clock": True}})
-    sw = CydAutoBrightness(d, "auto_brightness")
+    sw = CydOptionSwitch(d, "auto_brightness")
     sw.hass = hass
     check(sw.is_on is False, "luminosité auto : état lu dans les options")
     await sw.async_turn_on()
@@ -223,6 +224,30 @@ async def test_brightness_entities():
     await slp.async_set_native_value(10)
     check(entry.options["display"]["sleep_minutes"] == 10 and slp.native_value == 10, "veille : délai enregistré dans les options")
     check(entry.options["display"]["auto_brightness"] is True, "veille : autres réglages gardés")
+
+
+async def test_wake_on_hand():
+    from cyd_display.number import CydHandThreshold
+    from cyd_display.switch import CydOptionSwitch
+    hass, entry, d = make_display()
+    hand = CydOptionSwitch(d, "wake_on_hand")
+    hand.hass = hass
+    th = CydHandThreshold(d, "hand_threshold")
+    th.hass = hass
+    check(hand.is_on is False and th.native_value == 20, "réveil à l'approche : désactivé, seuil 20 par défaut")
+    await hand.async_turn_on()
+    await d.async_options_updated()
+    await th.async_set_native_value(45)
+    await d.async_options_updated()
+    cfg = d.client.of("cfg")[-1]
+    check(cfg["hnd"] is True and cfg["hth"] == 45, "réveil à l'approche et seuil envoyés à l'écran (cfg)")
+    check(not d.client.of("layout"), "réglage changé : pas de nouvelle mise en page")
+    await d._async_on_message({"t": "set", "hnd": False})
+    check(entry.options["display"]["wake_on_hand"] is False and entry.options["display"]["hand_threshold"] == 45,
+          "écran → HA : réveil à l'approche désactivé depuis la page Réglages")
+    await d._async_on_message({"t": "hello", "id": DEVICE_ID})
+    labels = d.client.of("layout")[-1]["pages"]
+    check(all("labels" not in p or {"hnd", "info", "version", "ip"} <= set(p["labels"]) for p in labels), "textes de la page Réglages")
 
 
 async def test_header_translated_state():
@@ -341,7 +366,7 @@ async def test_settings_page():
 
 
 async def main():
-    for t in (test_push, test_energy_cases, test_energy_flow, test_firmware_update, test_partial_energy, test_empty, test_press,
+    for t in (test_wake_on_hand, test_push, test_energy_cases, test_energy_flow, test_firmware_update, test_partial_energy, test_empty, test_press,
               test_live_updates, test_options_updated, test_disconnected, test_device_registry_from_hello, test_brightness_entities, test_header_translated_state,
               test_tempo_dots, test_settings_page):
         await t()

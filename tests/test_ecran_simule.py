@@ -150,6 +150,25 @@ async def scenario():
         check(sw_on > 100, "interrupteur luminosité auto activé")
         check(tiles_oe is not None, "capture « Œufs »")
 
+    # Settings page scrolled down: wake on approach switch, Information drop-down
+    out = run_screen(d4.client.sent + [
+        {"t": "click", "x": settings_x, "y": NAV_Y},
+        {"t": "drag", "x": 60, "y": 160, "dy": -140},
+        {"t": "snap", "file": "page_reglages_bas.ppm"},
+        {"t": "click", "x": 285, "y": 123},  # wake on approach on
+        {"t": "click", "x": 120, "y": 175},  # Information: open
+        {"t": "wait", "ms": 600},
+        {"t": "snap", "file": "page_reglages_infos.ppm"},
+    ])
+    check([m for m in out if m["t"] == "set"] == [{"t": "set", "hnd": 1}], "page Réglages défilée : réveil à l'approche activé")
+    check(out[-1] == {"t": "done", "pages": 3, "current": 2}, "pas de changement de page en faisant défiler")
+    bas, infos = to_png("page_reglages_bas"), to_png("page_reglages_infos")
+    if bas is not None:
+        sw = sum(1 for x in range(250, 310) for y in range(110, 140) if near(bas.getpixel((x, y)), (0x03, 0xa9, 0xf4), 40))
+        check(sw < 20, "après défilement : interrupteur réveil à l'approche visible, éteint")
+        card = sum(1 for y in range(24, 206) if near(infos.getpixel((20, y)), (0x1c, 0x1c, 0x1c), 6))
+        check(card > 90, f"case Informations ouverte ({card} lignes de carte)")
+
     # Energy page, animated flow style: grid import, battery charging, solar
     opts = copy.deepcopy(OPTIONS)
     opts["energy"]["style"] = "flow"

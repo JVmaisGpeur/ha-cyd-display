@@ -41,6 +41,7 @@ from .const import (
     ICON_NAV,
     ICON_TILE,
     MAX_PAGES,
+    HAND_THRESHOLD_DEFAULT,
     NAV_ICON_ENERGY,
     NAV_ICON_SETTINGS,
     NAV_ICON_TILES,
@@ -265,6 +266,8 @@ class CydDisplay:
                 self.set_display_option("auto_brightness", bool(data["abl"]))
             if "slp" in data:
                 self.set_display_option("sleep_minutes", max(0, int(data["slp"])))
+            if "hnd" in data:
+                self.set_display_option("wake_on_hand", bool(data["hnd"]))
 
     def _update_device_registry(self, hello: dict[str, Any]) -> None:
         registry = dr.async_get(self.hass)
@@ -303,6 +306,8 @@ class CydDisplay:
                 "rot": bool(display.get("rotate_180", False)),
                 "abl": bool(display.get("auto_brightness", False)),
                 "slp": int(display.get("sleep_minutes", 0)),
+                "hnd": bool(display.get("wake_on_hand", False)),
+                "hth": int(display.get("hand_threshold", HAND_THRESHOLD_DEFAULT)),
                 "lang": self._lang(),
             }
         )
@@ -342,6 +347,10 @@ class CydDisplay:
                     "abl": self._text("auto_brightness"),
                     "slp": self._text("sleep"),
                     "never": self._text("never"),
+                    "hnd": self._text("wake_hand"),
+                    "info": self._text("info"),
+                    "version": self._text("version"),
+                    "ip": self._text("ip"),
                 }
                 entry["steps"] = list(SLEEP_STEPS)
             else:
@@ -667,7 +676,7 @@ class CydDisplay:
         if options.get(OPT_DISPLAY, {}).get(key) == value and key in options.get(OPT_DISPLAY, {}):
             return
         options[OPT_DISPLAY] = {**options.get(OPT_DISPLAY, {}), key: value}
-        self._settings_only = key in ("auto_brightness", "sleep_minutes")
+        self._settings_only = key in ("auto_brightness", "sleep_minutes", "wake_on_hand", "hand_threshold")
         # The update listener then pushes the new settings to the screen.
         self.hass.config_entries.async_update_entry(self.entry, options=options)
 

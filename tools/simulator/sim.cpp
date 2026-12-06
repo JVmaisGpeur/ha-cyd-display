@@ -1,6 +1,6 @@
 // Host simulator: runs the real firmware UI (ui.cpp + LVGL 8.3) on a PC.
 // Reads protocol messages (one JSON per line) on stdin, like the screen does.
-// Extra commands: {"t":"snap","file":"x.ppm"}  {"t":"click","x":..,"y":..}  {"t":"wait","ms":..}
+// Extra commands: {"t":"snap","file":"x.ppm"}  {"t":"click","x":..,"y":..}  {"t":"wait","ms":..}  {"t":"drag","x":..,"y":..,"dy":..}
 #include <stdio.h>
 #include <string>
 #include <iostream>
@@ -68,6 +68,7 @@ int main() {
   id.type = LV_INDEV_TYPE_POINTER; id.read_cb = touch_cb; lv_indev_drv_register(&id);
   ui_init(on_press, on_page);
   ui_set_setting_cb(on_setting);
+  ui_set_info("1.2.0", "192.0.2.10");
   pump(50);
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -80,10 +81,15 @@ int main() {
     else if (!strcmp(t, "upd")) ui_update(doc);
     else if (!strcmp(t, "hdr")) ui_set_header(doc["r"] | "");
     else if (!strcmp(t, "page")) ui_show_page(doc["p"] | 0);
-    else if (!strcmp(t, "cfg")) ui_settings_sync(doc["bl"] | 80, doc["abl"] | false, doc["slp"] | 0);
+    else if (!strcmp(t, "cfg")) ui_settings_sync(doc["bl"] | 80, doc["abl"] | false, doc["slp"] | 0, doc["hnd"] | false);
     else if (!strcmp(t, "msg")) ui_show_message(doc["a"] | "", doc["b"] | "", doc["c"] | "");
     else if (!strcmp(t, "snap")) snap(doc["file"] | "snap.ppm");
     else if (!strcmp(t, "wait")) pump(doc["ms"] | 100);
+    else if (!strcmp(t, "drag")) { /* finger moved by dy pixels, then lifted */
+      touch_x = doc["x"]; touch_y = doc["y"]; int dy = doc["dy"] | 0; touch_down = true; pump(60);
+      for (int i = 1; i <= 12; i++) { touch_y = (int)doc["y"] + dy * i / 12; pump(20); }
+      touch_down = false; pump(600);
+    }
     else if (!strcmp(t, "click")) {
       touch_x = doc["x"]; touch_y = doc["y"]; touch_down = true; pump(100); touch_down = false; pump(100);
     }
