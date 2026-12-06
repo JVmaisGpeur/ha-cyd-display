@@ -41,6 +41,10 @@ static void pump(int ms) { for (int i = 0; i < ms; i += 5) { g_ms += 5; lv_timer
 static void on_press(int p, int t) { printf("{\"t\":\"press\",\"p\":%d,\"i\":%d}\n", p, t); fflush(stdout); }
 static void on_page(int p) { printf("{\"t\":\"page\",\"p\":%d}\n", p); fflush(stdout); }
 
+static void on_setting(const char *k, int v, bool final) {
+  if (final) { printf("{\"t\":\"set\",\"%s\":%d}\n", k, v); fflush(stdout); }
+}
+
 static void snap(const char *file) {
   pump(100);
   FILE *f = fopen(file, "wb");
@@ -63,6 +67,7 @@ int main() {
   static lv_indev_drv_t id; lv_indev_drv_init(&id);
   id.type = LV_INDEV_TYPE_POINTER; id.read_cb = touch_cb; lv_indev_drv_register(&id);
   ui_init(on_press, on_page);
+  ui_set_setting_cb(on_setting);
   pump(50);
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -75,6 +80,7 @@ int main() {
     else if (!strcmp(t, "upd")) ui_update(doc);
     else if (!strcmp(t, "hdr")) ui_set_header(doc["r"] | "");
     else if (!strcmp(t, "page")) ui_show_page(doc["p"] | 0);
+    else if (!strcmp(t, "cfg")) ui_settings_sync(doc["bl"] | 80, doc["abl"] | false, doc["slp"] | 0);
     else if (!strcmp(t, "msg")) ui_show_message(doc["a"] | "", doc["b"] | "", doc["c"] | "");
     else if (!strcmp(t, "snap")) snap(doc["file"] | "snap.ppm");
     else if (!strcmp(t, "click")) {

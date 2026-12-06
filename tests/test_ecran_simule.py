@@ -103,6 +103,53 @@ async def scenario():
     check(out[-1]["pages"] == 2, "interface en anglais affichée")
     to_png("page_energie_en")
 
+    # Settings page, « Œ » in a tile name, Tempo dots and HC in the header
+    import copy
+    from common import OPTIONS
+    opts = copy.deepcopy(OPTIONS)
+    opts["pages"][0]["tiles"][3] = {"entity_id": "light.cuisine", "name": "Œufs aujourd'hui"}
+    opts["display"] = {"header_entity": "sensor.tarif_periode", "tempo_today": "sensor.tempo_jour",
+                       "tempo_tomorrow": "sensor.tempo_demain", "settings_page": True,
+                       "sleep_minutes": 5, "auto_brightness": False, "show_clock": False}
+    hass4, entry4, d4 = make_display(options=opts)
+    hass4.states.set("sensor.tarif_periode", "hc", {})
+    hass4.states.set("sensor.tempo_jour", "bleu", {})
+    hass4.states.set("sensor.tempo_demain", "rouge", {})
+    await d4._async_on_message({"t": "hello", "id": DEVICE_ID})
+    hdr = [m for m in d4.client.sent if m["t"] == "hdr"][-1]["r"]
+    check(hdr == "HC · #2196f3 ●# #f44336 ●#", "en-tête : HC et deux pastilles Tempo")
+    settings_x = 320 * 5 // 6  # 3rd of 3 buttons in the bottom bar
+    out = run_screen(d4.client.sent + [
+        {"t": "click", "x": 160, "y": NAV_Y},
+        {"t": "snap", "file": "page_tuiles_oe.ppm"},
+        {"t": "click", "x": settings_x, "y": NAV_Y},
+        {"t": "snap", "file": "page_reglages.ppm"},
+        {"t": "click", "x": 284, "y": 176},  # + : 5 → 10 min
+        {"t": "click", "x": 178, "y": 176},  # − : 10 → 5 min
+        {"t": "click", "x": 285, "y": 119},  # automatic brightness on
+        {"t": "snap", "file": "page_reglages_apres.ppm"},
+    ])
+    check(out[-1] == {"t": "done", "pages": 3, "current": 2}, "page Réglages construite et affichée")
+    sets = [m for m in out if m["t"] == "set"]
+    check(sets == [{"t": "set", "slp": 10}, {"t": "set", "slp": 5}, {"t": "set", "abl": 1}],
+          "réglages de l'écran remontés (veille +/−, luminosité auto)" + f" {sets}")
+    for m in sets:
+        await d4._async_on_message(m)
+    check(entry4.options["display"]["auto_brightness"] is True and entry4.options["display"]["sleep_minutes"] == 5,
+          "réglages de l'écran enregistrés dans Home Assistant")
+    tiles_oe = to_png("page_tuiles_oe")
+    settings = to_png("page_reglages")
+    after = to_png("page_reglages_apres")
+    if settings is not None:
+        blue = sum(1 for x in range(200, 316) for y in range(2, 20) if near(settings.getpixel((x, y)), (0x21, 0x96, 0xf3), 50))
+        red = sum(1 for x in range(200, 316) for y in range(2, 20) if near(settings.getpixel((x, y)), (0xf4, 0x43, 0x36), 50))
+        check(blue > 8 and red > 8, f"pastilles Tempo bleue et rouge dans l'en-tête ({blue}, {red})")
+        accent = sum(1 for x in range(20, 300) for y in range(56, 76) if near(settings.getpixel((x, y)), (0x03, 0xa9, 0xf4), 40))
+        check(accent > 100, "curseur de luminosité dessiné")
+        sw_on = sum(1 for x in range(250, 310) for y in range(105, 135) if near(after.getpixel((x, y)), (0x03, 0xa9, 0xf4), 40))
+        check(sw_on > 100, "interrupteur luminosité auto activé")
+        check(tiles_oe is not None, "capture « Œufs »")
+
 
 def main():
     if not os.environ.get("CYD_SIM"):

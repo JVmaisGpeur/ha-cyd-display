@@ -131,7 +131,8 @@ async def test_options():
     check([p["title"] for p in flow.opts["pages"]] == ["Cuisine"], "page supprimée")
 
     form = await flow.async_step_display()
-    check(keys(form) == ["show_clock", "header_entity", "sleep_minutes", "auto_brightness", "invert_colors", "rotate_180"],
+    check(keys(form) == ["show_clock", "header_entity", "tempo_today", "tempo_tomorrow", "settings_page",
+                         "sleep_minutes", "auto_brightness", "invert_colors", "rotate_180"],
           "réglages d'affichage")
     await flow.async_step_display({"show_clock": True, "sleep_minutes": 5.0, "auto_brightness": True,
                                    "invert_colors": False, "rotate_180": False})

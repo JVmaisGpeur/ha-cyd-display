@@ -15,6 +15,8 @@ Everything is set up **from Home Assistant** (desktop or mobile app), with no YA
 - **Bottom bar** to switch pages, or swipe left/right.
 - **Header**: time and an optional sensor (outdoor temperature, for example).
 - Sleep after a delay, automatic brightness from the board's light sensor.
+- Header: clock, an optional sensor (short codes such as the tariff period shown in capitals: HC / HP) and optional Tempo colour dots for today and tomorrow.
+- Optional on-screen **Settings** page: brightness, automatic brightness and sleep delay.
 
 ## Hardware
 

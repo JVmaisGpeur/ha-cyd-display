@@ -226,6 +226,38 @@ static void onPage(int page) {
   stateDirty = true;
 }
 
+/* A setting changed on the screen's settings page. */
+static void onSetting(const char *key, int value, bool final) {
+  lastActivity = millis();
+  if (!strcmp(key, "bl")) {
+    cfg.brightness = constrain(value, 1, 100);
+    cfg.backlightOn = true;
+    applyBacklight();
+    if (final) {
+      prefs.putUChar("bl", cfg.brightness);
+      stateDirty = true; /* Home Assistant reads the new level from the state message */
+    }
+    return;
+  }
+  JsonDocument doc;
+  doc["t"] = "set";
+  if (!strcmp(key, "abl")) {
+    cfg.autoBrightness = value != 0;
+    prefs.putBool("abl", cfg.autoBrightness);
+    applyBacklight();
+    doc["abl"] = cfg.autoBrightness;
+  } else if (!strcmp(key, "slp")) {
+    cfg.sleepMinutes = max(0, value);
+    prefs.putUShort("slp", cfg.sleepMinutes);
+    doc["slp"] = cfg.sleepMinutes;
+  } else {
+    return;
+  }
+  sendJson(doc); /* kept in the integration options */
+}
+
+static void syncSettings() { ui_settings_sync(cfg.brightness, cfg.autoBrightness, cfg.sleepMinutes); }
+
 static void showWaiting() {
   String l1 = String(tr("En attente de Home Assistant", "Waiting for Home Assistant"));
   String l2 = deviceId + "\n" + WiFi.localIP().toString() + "\n" + tr("Ajoutez l'appareil dans Home Assistant : il est détecté automatiquement.",
@@ -252,10 +284,12 @@ static void handleMessage(uint8_t *payload, size_t len) {
     prefs.putString("lang", lang);
     applyOrientation();
     applyBacklight();
+    syncSettings();
   } else if (!strcmp(t, "icon")) {
     icons_put(doc["k"] | "", doc["s"] | 0, doc["d"] | "");
   } else if (!strcmp(t, "layout")) {
     ui_build(doc);
+    syncSettings();
     stateDirty = true;
   } else if (!strcmp(t, "upd")) {
     ui_update(doc);
@@ -277,6 +311,7 @@ static void handleMessage(uint8_t *payload, size_t len) {
       cfg.backlightOn = false;
     }
     applyBacklight();
+    syncSettings();
     stateDirty = true;
   } else if (!strcmp(t, "led")) {
     setLed(doc["r"] | 0, doc["g"] | 0, doc["b"] | 0);
@@ -397,6 +432,7 @@ void setup() {
   applyOrientation();
   applyBacklight();
   ui_init(onPress, onPage);
+  ui_set_setting_cb(onSetting);
 
   /* Hold BOOT for 3 s at power-up to forget the Wi-Fi network. */
   WiFiManager wm;

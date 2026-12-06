@@ -212,16 +212,53 @@ async def test_header_translated_state():
     hass.states.set("sensor.tarif_periode", "hc", {"friendly_name": "Période tarifaire"})
     er.async_get(hass).entries["sensor.tarif_periode"] = er._Entry(platform="tarifs", translation_key="periode")
     hass.translations["component.tarifs.entity.sensor.periode.state.hc"] = "Heures creuses"
+    hass.translations["component.tarifs.entity.sensor.periode.state.dynamique"] = "Prix dynamique"
     _, entry, d = make_display(hass, {"display": {"show_clock": False, "header_entity": "sensor.tarif_periode"}})
     await d._async_on_message({"t": "hello", "id": DEVICE_ID, "fw": "1.0.1", "model": "ESP32-2432S028R"})
-    check(d.client.of("hdr")[-1]["r"] == "Heures creuses", "en-tête : état d'un capteur texte traduit (hc → Heures creuses)")
+    check(d.client.of("hdr")[-1]["r"] == "HC", "en-tête : code court en majuscules (hc → HC)")
+    hass.states.set("sensor.tarif_periode", "we_hc", {})
+    check(d._header_text() == "WE HC", "en-tête : we_hc → WE HC")
+    hass.states.set("sensor.tarif_periode", "dynamique", {})
+    check(d._header_text() == "Prix dynamique", "en-tête : état plus long traduit")
     hass.states.set("sensor.tarif_periode", "inconnu_xyz", {})
     check(d._header_text() == "inconnu_xyz", "en-tête : état sans traduction affiché tel quel")
 
 
+async def test_tempo_dots():
+    hass = make_hass()
+    hass.states.set("sensor.tempo_jour", "Bleu", {})
+    hass.states.set("sensor.tempo_demain", "unknown", {})
+    _, entry, d = make_display(hass, {"display": {"show_clock": False, "header_entity": "sensor.temperature_exterieure",
+                                                  "tempo_today": "sensor.tempo_jour", "tempo_tomorrow": "sensor.tempo_demain"}})
+    check(d._header_text() == "4,2 °C · #2196f3 ●# #555555 ●#", "Tempo : pastille bleue, demain inconnu en gris")
+    hass.states.set("sensor.tempo_demain", "RED", {})
+    check(d._header_text().endswith("#f44336 ●#"), "Tempo : rouge (anglais, majuscules)")
+    check({"sensor.tempo_jour", "sensor.tempo_demain"} <= d._watched_entities(), "Tempo : capteurs suivis")
+
+
+async def test_settings_page():
+    from cyd_display.const import MAX_PAGES
+    many = [{"title": f"P{i}", "tiles": [{"entity_id": "light.salon"}]} for i in range(MAX_PAGES)]
+    _, entry, d = make_display(options={"pages": many, "display": {"settings_page": True, "sleep_minutes": 5}})
+    types = [p["type"] for p in d.pages]
+    check(len(types) == MAX_PAGES and types[-1] == "settings", "page Réglages : en dernier, prend la place d'une page")
+    await d._async_on_message({"t": "hello", "id": DEVICE_ID, "fw": "1.0.1", "model": "ESP32-2432S028R"})
+    layout = d.client.of("layout")[-1]["pages"][-1]
+    check(layout["type"] == "settings" and layout["labels"]["bl"] == "Luminosité" and 0 in layout["steps"], "page Réglages : textes et paliers envoyés")
+    d.client.sent.clear()
+    await d._async_on_message({"t": "set", "slp": 10})
+    check(entry.options["display"]["sleep_minutes"] == 10, "écran → HA : délai de veille enregistré")
+    await d.async_options_updated()
+    kinds = [m["t"] for m in d.client.sent]
+    check(kinds == ["cfg"] and d.client.sent[0]["slp"] == 10, "réglage depuis l'écran : seulement cfg, pas de nouvelle mise en page")
+    await d._async_on_message({"t": "set", "abl": True})
+    check(entry.options["display"]["auto_brightness"] is True, "écran → HA : luminosité auto enregistrée")
+
+
 async def main():
     for t in (test_push, test_energy_cases, test_partial_energy, test_empty, test_press,
-              test_live_updates, test_options_updated, test_disconnected, test_device_registry_from_hello, test_brightness_entities, test_header_translated_state):
+              test_live_updates, test_options_updated, test_disconnected, test_device_registry_from_hello, test_brightness_entities, test_header_translated_state,
+              test_tempo_dots, test_settings_page):
         await t()
     print("Tous les tests de logique sont passés.")
 

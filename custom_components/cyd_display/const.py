@@ -81,6 +81,12 @@ DOMAIN_ICONS: dict[str, str] = {
 
 NAV_ICON_ENERGY = "mdi:lightning-bolt"
 NAV_ICON_TILES = "mdi:view-grid"
+NAV_ICON_SETTINGS = "mdi:cog"
+# Sleep delays offered by the − / + buttons of the on-screen settings page (minutes)
+SLEEP_STEPS = (0, 1, 2, 5, 10, 15, 30, 60, 120, 240)
+# Tempo day colours shown as dots in the header
+TEMPO_COLORS = {"bleu": "#2196f3", "blue": "#2196f3", "blanc": "#ffffff", "white": "#ffffff", "rouge": "#f44336", "red": "#f44336"}
+TEMPO_UNKNOWN = "#555555"
 CARD_ICONS = ("mdi:solar-power-variant", "mdi:home-lightning-bolt", "mdi:transmission-tower")
 CARD_COLORS = ("#ffc107", "#03a9f4", "#9e9e9e")
 
@@ -95,6 +101,11 @@ SCREEN_TEXT: dict[str, dict[str, str]] = {
         "idle": "Repos",
         "page": "Page",
         "unavailable": "Indisponible",
+        "settings": "Réglages",
+        "brightness": "Luminosité",
+        "auto_brightness": "Luminosité automatique",
+        "sleep": "Mise en veille",
+        "never": "Jamais",
         "empty_title": "Écran prêt",
         "empty_text": (
             "Dans Home Assistant : Paramètres > Appareils et services > "
@@ -110,6 +121,11 @@ SCREEN_TEXT: dict[str, dict[str, str]] = {
         "idle": "Idle",
         "page": "Page",
         "unavailable": "Unavailable",
+        "settings": "Settings",
+        "brightness": "Brightness",
+        "auto_brightness": "Automatic brightness",
+        "sleep": "Sleep after",
+        "never": "Never",
         "empty_title": "Display ready",
         "empty_text": (
             "In Home Assistant: Settings > Devices & services > "

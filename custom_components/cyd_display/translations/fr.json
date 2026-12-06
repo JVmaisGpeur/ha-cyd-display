@@ -141,12 +141,18 @@
           "sleep_minutes": "Éteindre l'écran après",
           "auto_brightness": "Luminosité automatique (capteur de lumière)",
           "invert_colors": "Inverser les couleurs",
-          "rotate_180": "Rotation à 180°"
+          "rotate_180": "Rotation à 180°",
+          "tempo_today": "Couleur Tempo du jour (facultatif)",
+          "tempo_tomorrow": "Couleur Tempo de demain (facultatif)",
+          "settings_page": "Page Réglages sur l'écran"
         },
         "data_description": {
           "sleep_minutes": "0 = jamais. Un appui rallume l'écran.",
           "invert_colors": "À activer si les couleurs ressemblent à un négatif (certaines variantes de la carte).",
-          "header_entity": "Par exemple une température extérieure."
+          "header_entity": "Par exemple une température extérieure ou la période tarifaire (les codes courts s'affichent en majuscules : HC, HP).",
+          "tempo_today": "Capteur dont l'état contient bleu, blanc ou rouge : affiché en pastille de couleur dans l'en-tête.",
+          "tempo_tomorrow": "Deuxième pastille, à droite de celle du jour.",
+          "settings_page": "Ajoute une page avec la luminosité, la luminosité automatique et la mise en veille. Elle prend la place d'une page de tuiles."
         }
       }
     },

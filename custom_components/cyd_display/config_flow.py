@@ -148,7 +148,8 @@ class CydOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         menu = ["energy"]
-        if len(self.opts[OPT_PAGES]) < MAX_PAGES - 1:
+        settings_page = 1 if self.opts[OPT_DISPLAY].get("settings_page") else 0
+        if len(self.opts[OPT_PAGES]) < MAX_PAGES - 1 - settings_page:
             menu.append("add_page")
         if self.opts[OPT_PAGES]:
             menu += ["edit_page", "remove_page"]
@@ -294,6 +295,13 @@ class CydOptionsFlow(OptionsFlow):
                 vol.Optional("header_entity", description=_suggested(cur.get("header_entity"))): EntitySelector(
                     EntitySelectorConfig(domain="sensor")
                 ),
+                vol.Optional("tempo_today", description=_suggested(cur.get("tempo_today"))): EntitySelector(
+                    EntitySelectorConfig(domain="sensor")
+                ),
+                vol.Optional("tempo_tomorrow", description=_suggested(cur.get("tempo_tomorrow"))): EntitySelector(
+                    EntitySelectorConfig(domain="sensor")
+                ),
+                vol.Optional("settings_page", default=cur.get("settings_page", False)): BooleanSelector(),
                 vol.Optional("sleep_minutes", default=cur.get("sleep_minutes", 0)): NumberSelector(
                     NumberSelectorConfig(
                         min=0, max=240, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="min"

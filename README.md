@@ -16,7 +16,8 @@ Tout se règle **depuis Home Assistant** (ordinateur ou application), sans YAML 
 - **Page Énergie** : jauge de la batterie (niveau et puissance de charge/décharge), production solaire, consommation de la maison, puissance du réseau.
 - **Pages de tuiles** : jusqu'à 4 tuiles par page, 7 pages au maximum. Un appui bascule une lumière ou un interrupteur, lance une scène ou un script, appuie sur un bouton. Les capteurs sont affichés.
 - **Barre du bas** pour changer de page, ou glissement gauche/droite.
-- **En-tête** : heure et, au choix, un capteur (température extérieure par exemple).
+- **En-tête** : heure et, au choix, un capteur (température extérieure, période tarifaire affichée HC / HP…), plus deux pastilles de couleur Tempo (aujourd'hui, demain) en option.
+- **Page Réglages** (en option) : luminosité, luminosité automatique et mise en veille directement sur l'écran.
 - Mise en veille après un délai, luminosité automatique avec le capteur de lumière de la carte.
 
 ## Matériel
@@ -61,7 +62,7 @@ Paramètres → Appareils et services → CYD Display → **Configurer** :
 
 - **Page Énergie** : choisissez les capteurs (niveau de batterie, puissance batterie, solaire, maison, réseau). Un capteur laissé vide masque sa carte. Des options permettent d'inverser le signe de la batterie ou du réseau.
 - **Ajouter / Modifier / Supprimer une page de tuiles** : titre, icône de la barre du bas, puis pour chaque tuile : entité, nom, icône et couleur (facultatifs).
-- **Réglages d'affichage** : heure, capteur d'en-tête, mise en veille, luminosité automatique, inversion des couleurs, rotation à 180°.
+- **Réglages d'affichage** : heure, capteur d'en-tête, pastilles Tempo, page Réglages sur l'écran, mise en veille, luminosité automatique, inversion des couleurs, rotation à 180°.
 - **Enregistrer et fermer** : l'écran se met à jour immédiatement.
 
 ## Entités créées

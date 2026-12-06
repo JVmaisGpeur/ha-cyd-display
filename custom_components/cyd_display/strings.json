@@ -141,12 +141,18 @@
           "sleep_minutes": "Turn the screen off after",
           "auto_brightness": "Automatic brightness (light sensor)",
           "invert_colors": "Invert colours",
-          "rotate_180": "Rotate 180°"
+          "rotate_180": "Rotate 180°",
+          "tempo_today": "Tempo colour today (optional)",
+          "tempo_tomorrow": "Tempo colour tomorrow (optional)",
+          "settings_page": "Settings page on the screen"
         },
         "data_description": {
           "sleep_minutes": "0 = never. A touch wakes the screen up.",
           "invert_colors": "Turn on if the colours look like a negative (some board variants).",
-          "header_entity": "For example an outdoor temperature."
+          "header_entity": "For example an outdoor temperature or the tariff period (short codes are shown in capitals: HC, HP).",
+          "tempo_today": "Sensor whose state contains blue/bleu, white/blanc or red/rouge: shown as a coloured dot in the header.",
+          "tempo_tomorrow": "Second dot, right of today's.",
+          "settings_page": "Adds a page with brightness, automatic brightness and sleep delay. It takes the place of one tile page."
         }
       }
     },

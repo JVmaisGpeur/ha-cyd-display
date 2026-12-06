@@ -42,11 +42,15 @@ from .const import (
     ICON_TILE,
     MAX_PAGES,
     NAV_ICON_ENERGY,
+    NAV_ICON_SETTINGS,
     NAV_ICON_TILES,
     OPT_DISPLAY,
     OPT_ENERGY,
     OPT_PAGES,
     SCREEN_TEXT,
+    SLEEP_STEPS,
+    TEMPO_COLORS,
+    TEMPO_UNKNOWN,
     TILES_PER_PAGE,
 )
 from .mdi import IconRenderer
@@ -116,6 +120,7 @@ class CydDisplay:
         self._sent_icons: set[str] = set()
         self._tile_icons: dict[tuple[int, int], str] = {}
         self._tr: dict[str, str] = {}
+        self._settings_only = False
         self._unsubs: list[Callable[[], None]] = []
         self._pending: Callable[[], None] | None = None
 
@@ -146,6 +151,14 @@ class CydDisplay:
 
     async def async_options_updated(self) -> None:
         """Rebuild the pages after the options flow, without reconnecting."""
+        if self._settings_only:
+            # Brightness / sleep changed from an entity or the screen: no new layout,
+            # so the screen stays on its current page.
+            self._settings_only = False
+            async_dispatcher_send(self.hass, self.signal)
+            if self.connected:
+                await self._async_send_cfg()
+            return
         self._unsubscribe()
         self._build_pages()
         self._subscribe()
@@ -175,8 +188,10 @@ class CydDisplay:
                     "cfg": energy,
                 }
             )
+        settings_page = bool(opts.get(OPT_DISPLAY, {}).get("settings_page", False))
+        max_tiles_pages = MAX_PAGES - (1 if settings_page else 0)
         for idx, page in enumerate(opts.get(OPT_PAGES, [])):
-            if len(pages) >= MAX_PAGES:
+            if len(pages) >= max_tiles_pages:
                 break
             tiles = list(page.get("tiles", []))[:TILES_PER_PAGE]
             tiles += [{}] * (TILES_PER_PAGE - len(tiles))
@@ -188,6 +203,8 @@ class CydDisplay:
                     "tiles": tiles,
                 }
             )
+        if settings_page:
+            pages.append({"type": "settings", "title": self._text("settings"), "nav": NAV_ICON_SETTINGS})
         self.pages = pages
 
     def _watched_entities(self) -> set[str]:
@@ -198,10 +215,12 @@ class CydDisplay:
                 for key in ("battery_soc", "battery_power", "solar_power", "home_power", "grid_power"):
                     if cfg.get(key):
                         ids.add(cfg[key])
-            else:
+            elif page["type"] == "tiles":
                 ids.update(t["entity_id"] for t in page["tiles"] if t.get("entity_id"))
-        if header := self.entry.options.get(OPT_DISPLAY, {}).get("header_entity"):
-            ids.add(header)
+        display = self.entry.options.get(OPT_DISPLAY, {})
+        for key in ("header_entity", "tempo_today", "tempo_tomorrow"):
+            if display.get(key):
+                ids.add(display[key])
         return ids
 
     def _subscribe(self) -> None:
@@ -237,6 +256,12 @@ class CydDisplay:
             async_dispatcher_send(self.hass, self.signal)
         elif kind == "press":
             await self._async_press(int(data.get("p", -1)), int(data.get("i", -1)))
+        elif kind == "set":
+            # A setting changed on the screen's own settings page.
+            if "abl" in data:
+                self.set_display_option("auto_brightness", bool(data["abl"]))
+            if "slp" in data:
+                self.set_display_option("sleep_minutes", max(0, int(data["slp"])))
 
     def _update_device_registry(self, hello: dict[str, Any]) -> None:
         registry = dr.async_get(self.hass)
@@ -266,11 +291,8 @@ class CydDisplay:
             return key
         return None
 
-    async def _async_push_all(self) -> None:
-        """Send settings, icons, layout and values (on connect or new options)."""
+    async def _async_send_cfg(self) -> None:
         display = self.entry.options.get(OPT_DISPLAY, {})
-        lang = self._lang()
-        self._build_pages()  # default titles follow the current language
         await self.client.async_send(
             {
                 "t": "cfg",
@@ -278,9 +300,14 @@ class CydDisplay:
                 "rot": bool(display.get("rotate_180", False)),
                 "abl": bool(display.get("auto_brightness", False)),
                 "slp": int(display.get("sleep_minutes", 0)),
-                "lang": lang,
+                "lang": self._lang(),
             }
         )
+
+    async def _async_push_all(self) -> None:
+        """Send settings, icons, layout and values (on connect or new options)."""
+        self._build_pages()  # default titles follow the current language
+        await self._async_send_cfg()
         await self._async_load_translations()
 
         layout_pages: list[dict[str, Any]] = []
@@ -304,6 +331,14 @@ class CydDisplay:
                         }
                     )
                 entry["cards"] = cards
+            elif page["type"] == "settings":
+                entry["labels"] = {
+                    "bl": self._text("brightness"),
+                    "abl": self._text("auto_brightness"),
+                    "slp": self._text("sleep"),
+                    "never": self._text("never"),
+                }
+                entry["steps"] = list(SLEEP_STEPS)
             else:
                 tiles = []
                 for t_idx, tile in enumerate(page["tiles"]):
@@ -373,8 +408,10 @@ class CydDisplay:
         for p_idx, page in enumerate(self.pages):
             if page["type"] == "energy":
                 msg = self._energy_values(p_idx, page["cfg"])
-            else:
+            elif page["type"] == "tiles":
                 msg = await self._async_tile_values(p_idx, page["tiles"])
+            else:
+                continue
             await self.client.async_send(msg)
         await self.client.async_send({"t": "hdr", "r": self._header_text()})
 
@@ -551,8 +588,35 @@ class CydDisplay:
         if entity_id := display.get("header_entity"):
             state = self.hass.states.get(entity_id)
             if state is not None and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-                parts.append(self._state_text(state))
+                parts.append(self._header_state_text(state))
+        # "#" starts a colour command in the header label: keep it out of the texts.
+        parts = [p.replace("#", "") for p in parts]
+        dots = [self._tempo_dot(display.get(k)) for k in ("tempo_today", "tempo_tomorrow") if display.get(k)]
+        if dots:
+            parts.append(" ".join(f"{color} ●#" for color in dots))
         return " · ".join(parts)
+
+    def _header_state_text(self, state: State) -> str:
+        """Short codes such as a tariff period are shown in capitals (hc → HC)."""
+        raw = state.state
+        if (
+            state.domain == "sensor"
+            and _float(state) is None
+            and not state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            and len(raw) <= 5
+            and raw.replace("_", "").isalpha()
+        ):
+            return raw.replace("_", " ").upper()
+        return self._state_text(state)
+
+    def _tempo_dot(self, entity_id: str) -> str:
+        """Colour of a Tempo day sensor (bleu / blanc / rouge, any case)."""
+        state = self.hass.states.get(entity_id)
+        value = (state.state if state else "").lower()
+        for word, color in TEMPO_COLORS.items():
+            if word in value:
+                return color
+        return TEMPO_UNKNOWN
 
     # ---------------------------------------------------------------- actions
 
@@ -590,7 +654,10 @@ class CydDisplay:
     def set_display_option(self, key: str, value: Any) -> None:
         """Change one display setting, as Configurer → Réglages d'affichage does."""
         options = dict(self.entry.options)
+        if options.get(OPT_DISPLAY, {}).get(key) == value and key in options.get(OPT_DISPLAY, {}):
+            return
         options[OPT_DISPLAY] = {**options.get(OPT_DISPLAY, {}), key: value}
+        self._settings_only = key in ("auto_brightness", "sleep_minutes")
         # The update listener then pushes the new settings to the screen.
         self.hass.config_entries.async_update_entry(self.entry, options=options)
 

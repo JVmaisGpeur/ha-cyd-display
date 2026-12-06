@@ -32,7 +32,7 @@ LV_FONT_DECLARE(roboto_22);
 #define TILES_PER_PAGE 4
 #define ENERGY_CARDS 3
 
-enum PageType { PAGE_ENERGY, PAGE_TILES };
+enum PageType { PAGE_ENERGY, PAGE_TILES, PAGE_SETTINGS };
 
 struct TileUi {
   lv_obj_t *card = nullptr;
@@ -54,6 +54,11 @@ struct PageUi {
   lv_obj_t *card_value[ENERGY_CARDS] = {nullptr, nullptr, nullptr};
   /* tiles */
   TileUi tiles[TILES_PER_PAGE];
+  /* settings */
+  lv_obj_t *bl_slider = nullptr;
+  lv_obj_t *bl_value = nullptr;
+  lv_obj_t *abl_switch = nullptr;
+  lv_obj_t *slp_value = nullptr;
 };
 
 struct Icon {
@@ -70,6 +75,13 @@ static lv_obj_t *g_scr, *g_hdr_title, *g_hdr_right, *g_content, *g_nav;
 static lv_obj_t *g_msg, *g_msg_title, *g_msg_l1, *g_msg_l2;
 static ui_press_cb_t g_on_press = nullptr;
 static ui_page_cb_t g_on_page = nullptr;
+static ui_setting_cb_t g_on_setting = nullptr;
+
+/* Settings page state */
+static std::vector<int> g_sleep_steps;
+static std::string g_never = "-";
+static int g_bl = 80, g_slp = 0;
+static bool g_abl = false;
 
 /* ---------- helpers ---------- */
 
@@ -189,6 +201,7 @@ void ui_init(ui_press_cb_t on_press, ui_page_cb_t on_page) {
   g_hdr_title = make_label(g_scr, &roboto_12, C_TEXT2, "");
   lv_obj_set_pos(g_hdr_title, 10, 5);
   g_hdr_right = make_label(g_scr, &roboto_12, C_TEXT2, "");
+  lv_label_set_recolor(g_hdr_right, true); /* "#2196f3 ●#" draws a coloured dot (Tempo) */
   lv_obj_align(g_hdr_right, LV_ALIGN_TOP_RIGHT, -10, 5);
 
   g_content = make_box(g_scr, 0, HEADER_H, SCREEN_W, CONTENT_H, C_BG, 0);
@@ -307,6 +320,128 @@ static void build_tiles(PageUi &pu, JsonObject p, int page_index) {
   }
 }
 
+/* ---------- settings page ---------- */
+
+static void sleep_text(char *buf, size_t n, int minutes) {
+  if (minutes <= 0) snprintf(buf, n, "%s", g_never.c_str());
+  else if (minutes >= 60 && minutes % 60 == 0) snprintf(buf, n, "%d h", minutes / 60);
+  else snprintf(buf, n, "%d min", minutes);
+}
+
+static void settings_refresh() {
+  char buf[24];
+  for (PageUi &pu : g_pages) {
+    if (pu.type != PAGE_SETTINGS) continue;
+    lv_slider_set_value(pu.bl_slider, g_bl, LV_ANIM_OFF);
+    snprintf(buf, sizeof(buf), "%d %%", g_bl);
+    lv_label_set_text(pu.bl_value, buf);
+    if (g_abl) lv_obj_add_state(pu.abl_switch, LV_STATE_CHECKED);
+    else lv_obj_clear_state(pu.abl_switch, LV_STATE_CHECKED);
+    sleep_text(buf, sizeof(buf), g_slp);
+    lv_label_set_text(pu.slp_value, buf);
+  }
+}
+
+void ui_settings_sync(int brightness, bool auto_brightness, int sleep_minutes) {
+  g_bl = brightness;
+  g_abl = auto_brightness;
+  g_slp = sleep_minutes;
+  settings_refresh();
+}
+
+void ui_set_setting_cb(ui_setting_cb_t on_setting) { g_on_setting = on_setting; }
+
+static void slider_cb(lv_event_t *e) {
+  lv_obj_t *s = lv_event_get_target(e);
+  g_bl = lv_slider_get_value(s);
+  bool final = lv_event_get_code(e) == LV_EVENT_RELEASED;
+  settings_refresh();
+  if (g_on_setting) g_on_setting("bl", g_bl, final);
+}
+
+static void switch_cb(lv_event_t *e) {
+  g_abl = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+  settings_refresh();
+  if (g_on_setting) g_on_setting("abl", g_abl ? 1 : 0, true);
+}
+
+static void sleep_step_cb(lv_event_t *e) {
+  int dir = (int)(intptr_t)lv_event_get_user_data(e);
+  if (g_sleep_steps.empty()) return;
+  int idx = 0; /* nearest step at or below the current delay */
+  for (size_t i = 0; i < g_sleep_steps.size(); i++)
+    if (g_sleep_steps[i] <= g_slp) idx = (int)i;
+  idx = constrain(idx + dir, 0, (int)g_sleep_steps.size() - 1);
+  g_slp = g_sleep_steps[idx];
+  settings_refresh();
+  if (g_on_setting) g_on_setting("slp", g_slp, true);
+}
+
+static lv_obj_t *make_step_button(lv_obj_t *parent, int x, const char *text, int dir) {
+  lv_obj_t *b = make_box(parent, x, 8, 40, 40, C_OFF, 20);
+  lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_bg_color(b, lv_color_hex(C_CARD_PRESSED), LV_STATE_PRESSED);
+  lv_obj_add_event_cb(b, sleep_step_cb, LV_EVENT_CLICKED, (void *)(intptr_t)dir);
+  lv_obj_t *l = make_label(b, &roboto_22, C_TEXT, text);
+  lv_obj_center(l);
+  return b;
+}
+
+static void build_settings(PageUi &pu, JsonObject p) {
+  pu.type = PAGE_SETTINGS;
+  JsonObject labels = p["labels"];
+  g_never = (const char *)(labels["never"] | "-");
+  g_sleep_steps.clear();
+  for (JsonVariant v : p["steps"].as<JsonArray>()) g_sleep_steps.push_back(v.as<int>());
+  if (g_sleep_steps.empty()) g_sleep_steps.push_back(0);
+  lv_color_t accent = lv_color_hex(C_ACCENT);
+
+  /* Brightness */
+  lv_obj_t *c1 = make_box(pu.cont, 8, 4, 304, 62, C_CARD, 12);
+  lv_obj_t *l1 = make_label(c1, &roboto_14, C_TEXT, labels["bl"] | "");
+  lv_obj_set_pos(l1, 14, 8);
+  pu.bl_value = make_label(c1, &roboto_14, C_TEXT2, "");
+  lv_obj_align(pu.bl_value, LV_ALIGN_TOP_RIGHT, -14, 8);
+  lv_obj_t *s = lv_slider_create(c1);
+  lv_obj_set_size(s, 256, 8);
+  lv_obj_set_pos(s, 24, 40);
+  lv_slider_set_range(s, 5, 100);
+  lv_obj_set_style_bg_color(s, lv_color_hex(C_ARC_BG), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(s, accent, LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(s, accent, LV_PART_KNOB);
+  lv_obj_set_style_pad_all(s, 6, LV_PART_KNOB);
+  lv_obj_set_ext_click_area(s, 14);
+  lv_obj_clear_flag(s, LV_OBJ_FLAG_GESTURE_BUBBLE); /* dragging must not change page */
+  lv_obj_add_event_cb(s, slider_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+  lv_obj_add_event_cb(s, slider_cb, LV_EVENT_RELEASED, nullptr);
+  pu.bl_slider = s;
+
+  /* Automatic brightness */
+  lv_obj_t *c2 = make_box(pu.cont, 8, 72, 304, 46, C_CARD, 12);
+  lv_obj_t *l2 = make_label(c2, &roboto_14, C_TEXT, labels["abl"] | "");
+  lv_obj_align(l2, LV_ALIGN_LEFT_MID, 14, 0);
+  lv_obj_t *sw = lv_switch_create(c2);
+  lv_obj_set_size(sw, 46, 24);
+  lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -14, 0);
+  lv_obj_set_style_bg_color(sw, lv_color_hex(C_ARC_BG), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(sw, accent, LV_PART_INDICATOR | LV_STATE_CHECKED);
+  lv_obj_set_ext_click_area(sw, 10);
+  lv_obj_clear_flag(sw, LV_OBJ_FLAG_GESTURE_BUBBLE);
+  lv_obj_add_event_cb(sw, switch_cb, LV_EVENT_VALUE_CHANGED, nullptr);
+  pu.abl_switch = sw;
+
+  /* Sleep delay: − value + */
+  lv_obj_t *c3 = make_box(pu.cont, 8, 124, 304, 56, C_CARD, 12);
+  lv_obj_t *l3 = make_label(c3, &roboto_14, C_TEXT, labels["slp"] | "");
+  lv_obj_align(l3, LV_ALIGN_LEFT_MID, 14, 0);
+  make_step_button(c3, 150, "\xE2\x88\x92", -1); /* − */
+  pu.slp_value = make_label(c3, &roboto_14, C_TEXT, "");
+  lv_obj_set_width(pu.slp_value, 64);
+  lv_obj_set_style_text_align(pu.slp_value, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_pos(pu.slp_value, 192, 19);
+  make_step_button(c3, 256, "+", 1);
+}
+
 void ui_build(JsonDocument &doc) {
   lv_obj_clean(g_content);
   lv_obj_clean(g_nav);
@@ -323,10 +458,12 @@ void ui_build(JsonDocument &doc) {
     lv_obj_add_flag(pu.cont, LV_OBJ_FLAG_HIDDEN);
     const char *type = p["type"] | "tiles";
     if (strcmp(type, "energy") == 0) build_energy(pu, p);
+    else if (strcmp(type, "settings") == 0) build_settings(pu, p);
     else build_tiles(pu, p, n);
     g_pages.push_back(pu);
     n++;
   }
+  settings_refresh();
 
   int idx = 0;
   for (JsonObject p : pages) {
@@ -373,6 +510,7 @@ void ui_update(JsonDocument &doc) {
   int p = doc["p"] | -1;
   if (p < 0 || p >= (int)g_pages.size()) return;
   PageUi &pu = g_pages[p];
+  if (pu.type == PAGE_SETTINGS) return;
 
   if (pu.type == PAGE_ENERGY) {
     JsonObject g = doc["gauge"];
