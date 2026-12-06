@@ -336,18 +336,37 @@ class CydDisplay:
         await self._async_send_values()
 
     async def _async_load_translations(self) -> None:
-        domains = {
-            t["entity_id"].split(".")[0]
+        entity_ids = {
+            t["entity_id"]
             for page in self.pages
             if page["type"] == "tiles"
             for t in page["tiles"]
             if t.get("entity_id")
         }
-        if not domains:
-            self._tr = {}
-            return
-        self._tr = await async_get_translations(
-            self.hass, self.hass.config.language, "entity_component", domains
+        if header := self.entry.options.get(OPT_DISPLAY, {}).get("header_entity"):
+            entity_ids.add(header)
+        domains = {e.split(".")[0] for e in entity_ids}
+        registry = er.async_get(self.hass)
+        platforms = {
+            entry.platform
+            for e in entity_ids
+            if (entry := registry.async_get(e)) is not None and getattr(entry, "platform", None)
+        }
+        tr: dict[str, str] = {}
+        language = self.hass.config.language
+        if domains:
+            tr.update(await async_get_translations(self.hass, language, "entity_component", domains))
+        if platforms:
+            # States of integration entities, e.g. a tariff period "hc" → "Heures creuses".
+            tr.update(await async_get_translations(self.hass, language, "entity", platforms))
+        self._tr = tr
+
+    def _entity_state_text(self, state: State) -> str | None:
+        entry = er.async_get(self.hass).async_get(state.entity_id)
+        if entry is None or not getattr(entry, "translation_key", None):
+            return None
+        return self._tr.get(
+            f"component.{entry.platform}.entity.{state.domain}.{entry.translation_key}.state.{state.state}"
         )
 
     async def _async_send_values(self) -> None:
@@ -477,7 +496,7 @@ class CydDisplay:
                 decimals = 0 if value == int(value) or abs(value) >= 100 else 1
                 text = self._num(value, decimals)
             else:
-                text = state.state
+                text = self._entity_state_text(state) or state.state
             return f"{text} {unit}" if unit else text
         device_class = state.attributes.get("device_class") or "_"
         text = (
@@ -564,6 +583,16 @@ class CydDisplay:
         await self.hass.services.async_call(
             service_domain, service, {"entity_id": entity_id}, blocking=False
         )
+
+    def display_option(self, key: str, default: Any = None) -> Any:
+        return self.entry.options.get(OPT_DISPLAY, {}).get(key, default)
+
+    def set_display_option(self, key: str, value: Any) -> None:
+        """Change one display setting, as Configurer → Réglages d'affichage does."""
+        options = dict(self.entry.options)
+        options[OPT_DISPLAY] = {**options.get(OPT_DISPLAY, {}), key: value}
+        # The update listener then pushes the new settings to the screen.
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
 
     async def async_send_command(self, data: dict[str, Any]) -> None:
         await self.client.async_send(data)

@@ -11,7 +11,14 @@ from .const import DOMAIN
 from .display import CydDisplay
 from .mdi import IconRenderer
 
-PLATFORMS = [Platform.BUTTON, Platform.LIGHT, Platform.SELECT, Platform.SENSOR]
+PLATFORMS = [
+    Platform.BUTTON,
+    Platform.LIGHT,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 type CydConfigEntry = ConfigEntry[CydDisplay]
 

@@ -13,6 +13,8 @@ import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .text import screen_message
+
 _LOGGER = logging.getLogger(__name__)
 
 CONNECT_TIMEOUT = 10
@@ -85,7 +87,7 @@ class CydClient:
     async def async_send(self, data: dict[str, Any]) -> bool:
         if not self.connected:
             return False
-        payload = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+        payload = json.dumps(screen_message(data), separators=(",", ":"), ensure_ascii=False)
         async with self._send_lock:
             try:
                 assert self._ws is not None

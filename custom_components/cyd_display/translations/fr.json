@@ -199,6 +199,19 @@
       "restart": {
         "name": "Redémarrer"
       }
+    },
+    "switch": {
+      "auto_brightness": {
+        "name": "Luminosité automatique"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Luminosité"
+      },
+      "sleep_minutes": {
+        "name": "Mise en veille après"
+      }
     }
   }
 }

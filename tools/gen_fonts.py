@@ -18,7 +18,8 @@ SIZES = (12, 14, 22)
 CHARS = (
     list(range(0x20, 0x7F))
     + list(range(0xA0, 0x100))
-    + [0x2013, 0x2014, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x20AC, 0x2212]
+    + [0x0152, 0x0153, 0x0178]  # Œ œ Ÿ (French words such as « Œufs »)
+    + [0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x201E, 0x2022, 0x2026, 0x2030, 0x20AC, 0x2192, 0x2212]
 )
 
 
@@ -150,7 +151,7 @@ const lv_font_t {name} = {{
 
 #endif /* {name.upper()} */
 """
-    (out_dir / f"{name}.c").write_text(src, encoding="utf-8")
+    (out_dir / f"{name}.c").write_text(src, encoding="utf-8", newline="\n")
     print(f"{name}.c: {len(bitmap)} bytes of bitmap, {len(CHARS)} glyphs")
 
 

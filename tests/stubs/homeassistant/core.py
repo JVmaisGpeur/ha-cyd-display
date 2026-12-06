@@ -55,8 +55,20 @@ class _Config:
         return "/tmp/cyd-test/" + "/".join(parts)
 
 
+class _ConfigEntries:
+    def __init__(self):
+        self.updates = []
+
+    def async_update_entry(self, entry, *, options=None, **kw):
+        if options is not None:
+            entry.options = options
+        self.updates.append(entry)
+        return True
+
+
 class HomeAssistant:
     def __init__(self):
+        self.config_entries = _ConfigEntries()
         self.states = _States()
         self.services = _Services()
         self.bus = _Bus()

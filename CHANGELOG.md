@@ -1,8 +1,11 @@
 # Changelog
 
-## 1.0.1 – corrections / fixes
-- **Capteur de lumière** : la valeur restait bloquée à 100 %. Le capteur ne renvoie que quelques centaines (sur 4095) même couvert : l'échelle s'adapte maintenant à la valeur la plus sombre mesurée, et la valeur brute est visible en attribut `raw` du capteur « Luminosité ambiante ». **Nécessite de mettre à jour le firmware de l'écran.** / Ambient light was stuck at 100 %: the scale now adapts to the darkest reading; raw value exposed as the `raw` attribute. Needs the screen firmware update.
-- **Compatibilité Home Assistant 2027.8** : l'appareil est retrouvé par son entrée de configuration au lieu de `async_get_device` (obsolète). / The device is looked up by its config entry instead of the deprecated `async_get_device`.
+## 1.0.1 – corrections et réglages / fixes and settings
+- **Caractères** : « Œ », « œ » (Œufs…) et quelques symboles s'affichent ; tout autre caractère que l'écran ne sait pas dessiner est remplacé (ou retiré) au lieu d'apparaître en carré vide. **Nécessite de mettre à jour le firmware.** / « Œ », « œ » and a few symbols are now drawn; any other unsupported character is replaced instead of showing as an empty box. Needs the firmware update.
+- **Nouveaux réglages sur la page de l'appareil** : interrupteur « Luminosité automatique », curseur « Luminosité », « Mise en veille après » (minutes, 0 = jamais ; un appui réveille l'écran sans déclencher de tuile). / New device controls: automatic brightness switch, brightness slider, sleep delay.
+- **En-tête** : un capteur à valeur texte affiche son libellé traduit (ex. période tarifaire « hc » → « Heures creuses »). / Text sensors show their translated state in the header (e.g. tariff period).
+- **Capteur de lumière** : la valeur restait bloquée à 100 % ; l'échelle s'adapte maintenant à la valeur la plus sombre mesurée, valeur brute en attribut `raw`. **Firmware.** / Ambient light no longer stuck at 100 %; raw reading in the `raw` attribute. Firmware.
+- **Compatibilité Home Assistant 2027.8** : l'appareil est retrouvé par son entrée de configuration au lieu de `async_get_device` (obsolète). / Device looked up by config entry instead of the deprecated `async_get_device`.
 
 ## 1.0.0 – première version / first release
 - **Firmware de l'écran** ESP32-2432S028 (« Cheap Yellow Display ») : interface au style de l'application Home Assistant (LVGL), polices Roboto avec accents, Wi-Fi configuré depuis le téléphone, détection automatique par Home Assistant, mise à jour par la page web de l'écran. Deux versions : carte d'origine et variante à 2 ports USB. / Screen firmware with a Home Assistant-style UI, Wi-Fi setup from a phone, automatic discovery, web update page; original and 2-USB boards.

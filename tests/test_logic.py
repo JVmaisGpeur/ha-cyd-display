@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 
-from common import DEVICE_ID, OPTIONS, check, make_display
+from common import DEVICE_ID, OPTIONS, check, make_display, make_hass
 from homeassistant.helpers import event as EV
 
 from cyd_display.const import ICON_NAV, ICON_TILE
@@ -183,9 +183,45 @@ async def test_disconnected():
     check(d.client.sent == [], "écran déconnecté : rien n'est envoyé")
 
 
+async def test_brightness_entities():
+    from cyd_display.number import CydBrightness
+    from cyd_display.switch import CydAutoBrightness
+    hass, entry, d = make_display(options={"display": {"auto_brightness": False, "show_clock": True}})
+    sw = CydAutoBrightness(d, "auto_brightness")
+    sw.hass = hass
+    check(sw.is_on is False, "luminosité auto : état lu dans les options")
+    await sw.async_turn_on()
+    check(entry.options["display"] == {"auto_brightness": True, "show_clock": True}, "luminosité auto activée, autres réglages gardés")
+    check(sw.is_on is True and hass.config_entries.updates == [entry], "luminosité auto : options enregistrées")
+    num = CydBrightness(d, "brightness")
+    d.device_state = {"bl": 60}
+    check(num.native_value == 60, "curseur : luminosité actuelle")
+    await num.async_set_native_value(35)
+    check(d.client.sent[-1] == {"t": "bl", "on": True, "v": 35}, "curseur : luminosité envoyée à l'écran")
+    from cyd_display.number import CydSleepDelay
+    slp = CydSleepDelay(d, "sleep_minutes")
+    check(slp.native_value == 0, "veille : 0 = jamais par défaut")
+    await slp.async_set_native_value(10)
+    check(entry.options["display"]["sleep_minutes"] == 10 and slp.native_value == 10, "veille : délai enregistré dans les options")
+    check(entry.options["display"]["auto_brightness"] is True, "veille : autres réglages gardés")
+
+
+async def test_header_translated_state():
+    from homeassistant.helpers import entity_registry as er
+    hass = make_hass()
+    hass.states.set("sensor.tarif_periode", "hc", {"friendly_name": "Période tarifaire"})
+    er.async_get(hass).entries["sensor.tarif_periode"] = er._Entry(platform="tarifs", translation_key="periode")
+    hass.translations["component.tarifs.entity.sensor.periode.state.hc"] = "Heures creuses"
+    _, entry, d = make_display(hass, {"display": {"show_clock": False, "header_entity": "sensor.tarif_periode"}})
+    await d._async_on_message({"t": "hello", "id": DEVICE_ID, "fw": "1.0.1", "model": "ESP32-2432S028R"})
+    check(d.client.of("hdr")[-1]["r"] == "Heures creuses", "en-tête : état d'un capteur texte traduit (hc → Heures creuses)")
+    hass.states.set("sensor.tarif_periode", "inconnu_xyz", {})
+    check(d._header_text() == "inconnu_xyz", "en-tête : état sans traduction affiché tel quel")
+
+
 async def main():
     for t in (test_push, test_energy_cases, test_partial_energy, test_empty, test_press,
-              test_live_updates, test_options_updated, test_disconnected, test_device_registry_from_hello):
+              test_live_updates, test_options_updated, test_disconnected, test_device_registry_from_hello, test_brightness_entities, test_header_translated_state):
         await t()
     print("Tous les tests de logique sont passés.")
 

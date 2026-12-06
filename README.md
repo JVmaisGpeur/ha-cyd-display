@@ -72,6 +72,9 @@ Paramètres → Appareils et services → CYD Display → **Configurer** :
 | Lumière **LED** | LED RVB au dos de la carte (notifications) |
 | Sélection **Page affichée** | Changer de page depuis une automatisation, suit aussi les appuis |
 | Capteur **Luminosité ambiante** | Valeur relative du capteur de lumière (0 = sombre, 100 % = clair), valeur brute en attribut `raw` |
+| Interrupteur **Luminosité automatique** | Active ou non le réglage par le capteur de lumière |
+| Nombre **Luminosité** | Curseur de luminosité de l'écran (avec la luminosité automatique : niveau en pleine lumière) |
+| Nombre **Mise en veille après** | Minutes sans appui avant d'éteindre l'écran (0 = jamais). Un appui le rallume |
 | Bouton **Redémarrer** | Redémarre l'écran |
 
 Chaque appui sur une tuile déclenche aussi l'événement `cyd_display_tile_pressed` (`device_id`, `page`, `tile`, `entity_id`), utilisable dans vos automatisations.

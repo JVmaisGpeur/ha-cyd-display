@@ -120,6 +120,16 @@ def test_fonts():
     check(not missing, "polices de l'écran : tous les caractères affichés existent" + (f" (manque {missing})" if missing else ""))
 
 
+def test_screen_chars():
+    from cyd_display.text import SCREEN_CHARS, screen_message, screen_text
+    chars = font_chars("roboto_12") & font_chars("roboto_14") & font_chars("roboto_22")
+    check(set(SCREEN_CHARS) == chars, "caractères autorisés = caractères des polices")
+    check(screen_text("Œufs aujourd'hui") == "Œufs aujourd'hui", "« Œufs » gardé tel quel")
+    check(screen_text("0,25 € ≥ 3 🙂 ĉ") == "0,25 € >= 3  c", "caractères inconnus remplacés ou retirés")
+    msg = screen_message({"t": "upd", "tiles": [{"i": 0, "state": "Ā"}], "d": "AA=="})
+    check(msg == {"t": "upd", "tiles": [{"i": 0, "state": "A"}], "d": "AA=="}, "message : seuls les textes sont filtrés")
+
+
 def test_icons():
     mdi_dir = os.environ.get("MDI_DIR")
     names = {C.NAV_ICON_ENERGY, C.NAV_ICON_TILES, *C.CARD_ICONS, *C.DOMAIN_ICONS.values(), "mdi:help-circle-outline"}
@@ -140,6 +150,7 @@ async def main():
     test_protocol()
     test_versions()
     test_fonts()
+    test_screen_chars()
     test_icons()
     print("Tous les contrôles de cohérence sont passés.")
 

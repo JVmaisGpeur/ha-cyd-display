@@ -17,6 +17,19 @@
       "ambient_light": {
         "default": "mdi:brightness-5"
       }
+    },
+    "switch": {
+      "auto_brightness": {
+        "default": "mdi:brightness-auto"
+      }
+    },
+    "number": {
+      "brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "sleep_minutes": {
+        "default": "mdi:sleep"
+      }
     }
   }
 }

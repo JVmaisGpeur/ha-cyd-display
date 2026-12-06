@@ -11,10 +11,16 @@ PERCENTAGE = "%"
 class Platform(StrEnum):
     BUTTON = "button"
     LIGHT = "light"
+    NUMBER = "number"
     SELECT = "select"
     SENSOR = "sensor"
+    SWITCH = "switch"
 
 
 class EntityCategory(StrEnum):
     CONFIG = "config"
     DIAGNOSTIC = "diagnostic"
+
+
+class UnitOfTime(StrEnum):
+    MINUTES = "min"

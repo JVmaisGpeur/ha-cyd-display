@@ -199,6 +199,19 @@
       "restart": {
         "name": "Restart"
       }
+    },
+    "switch": {
+      "auto_brightness": {
+        "name": "Automatic brightness"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Brightness"
+      },
+      "sleep_minutes": {
+        "name": "Sleep after"
+      }
     }
   }
 }
