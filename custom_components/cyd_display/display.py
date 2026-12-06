@@ -115,6 +115,7 @@ class CydDisplay:
             self._async_on_connection,
         )
         self.device_state: dict[str, Any] = {}
+        self.hello: dict[str, Any] = {}
         self.led: tuple[int, int, int] = (0, 0, 0)
         self.pages: list[dict[str, Any]] = []
         self._sent_icons: set[str] = set()
@@ -249,7 +250,9 @@ class CydDisplay:
     async def _async_on_message(self, data: dict[str, Any]) -> None:
         kind = data.get("t")
         if kind == "hello":
+            self.hello = data
             self._update_device_registry(data)
+            async_dispatcher_send(self.hass, self.signal)
             await self._async_push_all()
         elif kind == "state":
             self.device_state = data
@@ -318,6 +321,8 @@ class CydDisplay:
             if page["type"] == "energy":
                 cfg = page["cfg"]
                 entry["gauge_label"] = self._text("battery")
+                entry["style"] = cfg.get("style", "cards")
+                entry["battery"] = bool(cfg.get("battery_soc") or cfg.get("battery_power"))
                 cards = []
                 for c_idx, (key, label) in enumerate(
                     (("solar_power", "solar"), ("home_power", "home"), ("grid_power", "grid"))
@@ -481,7 +486,9 @@ class CydDisplay:
         grid = self._power_w(cfg.get("grid_power"))
         if grid is not None and cfg.get("grid_invert"):
             grid = -grid
-        return {
+        solar = self._power_w(cfg.get("solar_power"))
+        home = self._power_w(cfg.get("home_power"))
+        msg = {
             "t": "upd",
             "p": p_idx,
             "gauge": {
@@ -490,12 +497,15 @@ class CydDisplay:
                 "sub": sub,
                 "color": color,
             },
-            "cards": [
-                self._fmt_power(self._power_w(cfg.get("solar_power"))),
-                self._fmt_power(self._power_w(cfg.get("home_power"))),
-                self._fmt_power(grid),
-            ],
+            "cards": [self._fmt_power(solar), self._fmt_power(home), self._fmt_power(grid)],
         }
+        if cfg.get("style") == "flow":
+            # Watts for the animation: s solar, g grid (+ import), b battery (+ charging)
+            msg["flow"] = {
+                k: round(v) if v is not None else 0
+                for k, v in (("s", solar), ("g", grid), ("b", power))
+            }
+        return msg
 
     def _tile_name(self, tile: dict[str, Any]) -> str:
         if tile.get("name"):

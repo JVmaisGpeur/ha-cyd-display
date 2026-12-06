@@ -13,7 +13,7 @@ Tout se règle **depuis Home Assistant** (ordinateur ou application), sans YAML 
 
 ## Ce que fait l'écran
 
-- **Page Énergie** : jauge de la batterie (niveau et puissance de charge/décharge), production solaire, consommation de la maison, puissance du réseau.
+- **Page Énergie** : jauge de la batterie (niveau et puissance de charge/décharge), production solaire, consommation de la maison, puissance du réseau. Au choix en cartes ou en **flux animé** (les points avancent dans le sens du courant).
 - **Pages de tuiles** : jusqu'à 4 tuiles par page, 7 pages au maximum. Un appui bascule une lumière ou un interrupteur, lance une scène ou un script, appuie sur un bouton. Les capteurs sont affichés.
 - **Barre du bas** pour changer de page, ou glissement gauche/droite.
 - **En-tête** : heure et, au choix, un capteur (température extérieure, période tarifaire affichée HC / HP…), plus deux pastilles de couleur Tempo (aujourd'hui, demain) en option.
@@ -77,6 +77,7 @@ Paramètres → Appareils et services → CYD Display → **Configurer** :
 | Nombre **Luminosité** | Curseur de luminosité de l'écran (avec la luminosité automatique : niveau en pleine lumière) |
 | Nombre **Mise en veille après** | Minutes sans appui avant d'éteindre l'écran (0 = jamais). Un appui le rallume |
 | Bouton **Redémarrer** | Redémarre l'écran |
+| Mise à jour **Firmware de l'écran** | Propose la dernière version du firmware et l'installe d'un clic (Paramètres → Mises à jour) |
 
 Chaque appui sur une tuile déclenche aussi l'événement `cyd_display_tile_pressed` (`device_id`, `page`, `tile`, `entity_id`), utilisable dans vos automatisations.
 

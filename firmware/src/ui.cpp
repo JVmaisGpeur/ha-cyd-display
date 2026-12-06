@@ -34,6 +34,27 @@ LV_FONT_DECLARE(roboto_22);
 
 enum PageType { PAGE_ENERGY, PAGE_TILES, PAGE_SETTINGS };
 
+/* Energy page, "flow" style: nodes linked to the home, dots moving with the power. */
+enum FlowNode { FN_SOLAR, FN_GRID, FN_BATTERY, FN_HOME, FN_COUNT };
+#define FLOW_LINKS 3 /* solar, grid and battery, each linked to the home */
+#define FLOW_DOTS 2
+
+struct FlowLink {
+  lv_point_t pts[2];          /* source edge -> home edge */
+  lv_obj_t *line = nullptr;
+  lv_obj_t *dot[FLOW_DOTS] = {nullptr, nullptr};
+  int dir = 0;                /* +1 towards the home, -1 away from it, 0 idle */
+  uint32_t dur = 0;
+};
+
+struct FlowView {
+  FlowLink link[FLOW_LINKS];
+  lv_obj_t *node[FN_COUNT] = {};
+  lv_obj_t *value[FN_COUNT] = {};
+  lv_obj_t *bat_arc = nullptr;
+  lv_obj_t *bat_sub = nullptr;
+};
+
 struct TileUi {
   lv_obj_t *card = nullptr;
   lv_obj_t *circle = nullptr;
@@ -52,6 +73,7 @@ struct PageUi {
   lv_obj_t *gauge_value = nullptr;
   lv_obj_t *gauge_sub = nullptr;
   lv_obj_t *card_value[ENERGY_CARDS] = {nullptr, nullptr, nullptr};
+  FlowView *flow = nullptr; /* heap: animations keep a pointer to it */
   /* tiles */
   TileUi tiles[TILES_PER_PAGE];
   /* settings */
@@ -286,6 +308,171 @@ static void build_energy(PageUi &pu, JsonObject p) {
   }
 }
 
+/* Node centres and radius in the content area (320 x 182). */
+static const int FLOW_X[FN_COUNT] = {150, 42, 150, 266};
+static const int FLOW_Y[FN_COUNT] = {34, 91, 148, 91};
+static const int FLOW_R[FN_COUNT] = {27, 27, 27, 33};
+
+static void flow_anim_cb(void *var, int32_t v) {
+  FlowLink *l = (FlowLink *)var;
+  for (int d = 0; d < FLOW_DOTS; d++) {
+    int32_t t = (v + d * 1000 / FLOW_DOTS) % 1000;
+    if (l->dir < 0) t = 1000 - t;
+    int x = l->pts[0].x + (l->pts[1].x - l->pts[0].x) * t / 1000;
+    int y = l->pts[0].y + (l->pts[1].y - l->pts[0].y) * t / 1000;
+    lv_obj_set_pos(l->dot[d], x - 3, y - 3);
+  }
+}
+
+static void flow_set(FlowLink &l, int dir, float watts) {
+  uint32_t dur = 0;
+  if (dir) {
+    float w = fabsf(watts);
+    dur = (uint32_t)constrain(4000.0f / (1.0f + w / 500.0f), 700.0f, 4000.0f);
+  }
+  bool same_speed = l.dur && dur && (l.dur > dur ? l.dur - dur : dur - l.dur) * 100 < l.dur * 15;
+  if (dir == l.dir && (dir == 0 || same_speed)) return;
+  lv_anim_del(&l, nullptr);
+  l.dir = dir;
+  l.dur = dur;
+  for (int d = 0; d < FLOW_DOTS; d++) {
+    if (dir) lv_obj_clear_flag(l.dot[d], LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(l.dot[d], LV_OBJ_FLAG_HIDDEN);
+  }
+  if (!dir) return;
+  lv_anim_t a;
+  lv_anim_init(&a);
+  lv_anim_set_var(&a, &l);
+  lv_anim_set_exec_cb(&a, flow_anim_cb);
+  lv_anim_set_values(&a, 0, 999);
+  lv_anim_set_time(&a, dur);
+  lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+  lv_anim_start(&a);
+}
+
+static void flow_free(PageUi &pu) {
+  if (!pu.flow) return;
+  for (FlowLink &l : pu.flow->link) lv_anim_del(&l, nullptr);
+  delete pu.flow;
+  pu.flow = nullptr;
+}
+
+static void build_flow(PageUi &pu, JsonObject p) {
+  pu.type = PAGE_ENERGY;
+  FlowView *f = new FlowView();
+  pu.flow = f;
+  JsonArray cards = p["cards"].as<JsonArray>();
+  /* cards: solar, home, grid (same order as the "cards" style) */
+  JsonObject c_of[FN_COUNT] = {cards[0], cards[2], JsonObject(), cards[1]};
+  bool battery = p["battery"] | false;
+  const char *labels[FN_COUNT] = {c_of[0]["label"] | "", c_of[1]["label"] | "",
+                                  battery ? (p["gauge_label"] | "") : "", c_of[3]["label"] | ""};
+  lv_color_t cols[FN_COUNT] = {parse_color(c_of[0]["color"] | "", 0xffc107), parse_color(c_of[1]["color"] | "", 0x9e9e9e),
+                               lv_color_hex(0x4caf50), parse_color(c_of[3]["color"] | "", C_ACCENT)};
+
+  /* Links first, so that the nodes are drawn over their ends */
+  const FlowNode src[FLOW_LINKS] = {FN_SOLAR, FN_GRID, FN_BATTERY};
+  for (int i = 0; i < FLOW_LINKS; i++) {
+    FlowLink &l = f->link[i];
+    int n = src[i];
+    float dx = FLOW_X[FN_HOME] - FLOW_X[n], dy = FLOW_Y[FN_HOME] - FLOW_Y[n];
+    float len = sqrtf(dx * dx + dy * dy);
+    l.pts[0].x = FLOW_X[n] + dx * FLOW_R[n] / len;
+    l.pts[0].y = FLOW_Y[n] + dy * FLOW_R[n] / len;
+    l.pts[1].x = FLOW_X[FN_HOME] - dx * FLOW_R[FN_HOME] / len;
+    l.pts[1].y = FLOW_Y[FN_HOME] - dy * FLOW_R[FN_HOME] / len;
+    l.line = lv_line_create(pu.cont);
+    lv_line_set_points(l.line, l.pts, 2);
+    lv_obj_clear_flag(l.line, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_line_width(l.line, 2, 0);
+    lv_obj_set_style_line_color(l.line, lv_color_mix(cols[n], lv_color_hex(C_BG), 110), 0);
+    lv_obj_set_style_line_rounded(l.line, true, 0);
+    for (int d = 0; d < FLOW_DOTS; d++) {
+      l.dot[d] = make_box(pu.cont, l.pts[0].x - 3, l.pts[0].y - 3, 7, 7, 0, LV_RADIUS_CIRCLE);
+      lv_obj_set_style_bg_color(l.dot[d], cols[n], 0);
+      lv_obj_add_flag(l.dot[d], LV_OBJ_FLAG_HIDDEN);
+    }
+    if (!*labels[n] || !*labels[FN_HOME]) {
+      lv_obj_add_flag(l.line, LV_OBJ_FLAG_HIDDEN);
+      l.dir = 2; /* never animated */
+    }
+  }
+
+  for (int n = 0; n < FN_COUNT; n++) {
+    int r = FLOW_R[n];
+    lv_obj_t *node = make_box(pu.cont, FLOW_X[n] - r, FLOW_Y[n] - r, 2 * r, 2 * r, C_CARD, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_border_color(node, cols[n], 0);
+    lv_obj_set_style_border_width(node, n == FN_HOME ? 3 : 2, 0);
+    f->node[n] = node;
+    if (n == FN_BATTERY) {
+      lv_obj_set_style_border_width(node, 0, 0);
+      lv_obj_t *arc = lv_arc_create(node);
+      lv_obj_remove_style_all(arc);
+      lv_obj_set_size(arc, 2 * r, 2 * r);
+      lv_obj_center(arc);
+      lv_arc_set_bg_angles(arc, 0, 360);
+      lv_arc_set_rotation(arc, 270);
+      lv_arc_set_range(arc, 0, 100);
+      lv_arc_set_value(arc, 0);
+      lv_obj_clear_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_style_arc_width(arc, 3, LV_PART_MAIN);
+      lv_obj_set_style_arc_color(arc, lv_color_hex(C_ARC_BG), LV_PART_MAIN);
+      lv_obj_set_style_arc_width(arc, 3, LV_PART_INDICATOR);
+      lv_obj_set_style_arc_color(arc, cols[n], LV_PART_INDICATOR);
+      f->bat_arc = arc;
+      f->value[n] = make_label(node, &roboto_14, C_TEXT, "—");
+      lv_obj_align(f->value[n], LV_ALIGN_CENTER, 0, -7);
+      f->bat_sub = make_label(node, &roboto_12, C_TEXT2, "");
+      lv_obj_align(f->bat_sub, LV_ALIGN_CENTER, 0, 10);
+    } else {
+      lv_obj_t *img = make_icon(node, c_of[n]["icon"] | "", cols[n]);
+      lv_obj_align(img, LV_ALIGN_CENTER, 0, -8);
+      f->value[n] = make_label(node, &roboto_12, C_TEXT, "—");
+      lv_obj_align(f->value[n], LV_ALIGN_CENTER, 0, 11);
+    }
+    /* Name next to the node: left of solar and battery, under grid and home */
+    lv_obj_t *name = make_label(pu.cont, &roboto_12, C_TEXT2, labels[n]);
+    if (n == FN_SOLAR || n == FN_BATTERY) {
+      lv_obj_align_to(name, node, LV_ALIGN_OUT_LEFT_MID, -8, 0);
+    } else {
+      lv_obj_align_to(name, node, LV_ALIGN_OUT_BOTTOM_MID, 0, 2);
+    }
+    if (!*labels[n]) {
+      lv_obj_add_flag(node, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_add_flag(name, LV_OBJ_FLAG_HIDDEN);
+    }
+  }
+}
+
+static void update_flow(FlowView *f, JsonDocument &doc) {
+  JsonArray cards = doc["cards"].as<JsonArray>();
+  const FlowNode card_node[ENERGY_CARDS] = {FN_SOLAR, FN_HOME, FN_GRID};
+  for (int i = 0; i < ENERGY_CARDS && i < (int)cards.size(); i++) {
+    lv_label_set_text(f->value[card_node[i]], cards[i] | "—");
+  }
+  JsonObject g = doc["gauge"];
+  if (!g.isNull()) {
+    lv_color_t col = parse_color(g["color"] | "", 0x4caf50);
+    int pct = g["pct"] | 0;
+    lv_arc_set_value(f->bat_arc, constrain(pct, 0, 100));
+    lv_obj_set_style_arc_color(f->bat_arc, col, LV_PART_INDICATOR);
+    lv_label_set_text(f->value[FN_BATTERY], g["text"] | "—");
+    lv_label_set_text(f->bat_sub, g["sub"] | "");
+    lv_obj_set_style_text_color(f->bat_sub, col, 0);
+  }
+  JsonObject w = doc["flow"];
+  if (w.isNull()) return;
+  /* s: solar >= 0; g: grid, + = import; b: battery, + = charging */
+  float sw = w["s"] | 0.0f, gw = w["g"] | 0.0f, bw = w["b"] | 0.0f;
+  const float idle = 10.0f;
+  float watts[FLOW_LINKS] = {sw, gw, bw};
+  int dirs[FLOW_LINKS] = {sw > idle ? 1 : 0, gw > idle ? 1 : (gw < -idle ? -1 : 0), bw < -idle ? 1 : (bw > idle ? -1 : 0)};
+  for (int i = 0; i < FLOW_LINKS; i++) {
+    if (f->link[i].dir == 2) continue; /* hidden link */
+    flow_set(f->link[i], dirs[i], watts[i]);
+  }
+}
+
 static void build_tiles(PageUi &pu, JsonObject p, int page_index) {
   pu.type = PAGE_TILES;
   JsonArray tiles = p["tiles"].as<JsonArray>();
@@ -443,6 +630,7 @@ static void build_settings(PageUi &pu, JsonObject p) {
 }
 
 void ui_build(JsonDocument &doc) {
+  for (PageUi &pu : g_pages) flow_free(pu);
   lv_obj_clean(g_content);
   lv_obj_clean(g_nav);
   g_pages.clear();
@@ -457,7 +645,10 @@ void ui_build(JsonDocument &doc) {
     pu.cont = make_box(g_content, 0, 0, SCREEN_W, CONTENT_H, C_BG, 0);
     lv_obj_add_flag(pu.cont, LV_OBJ_FLAG_HIDDEN);
     const char *type = p["type"] | "tiles";
-    if (strcmp(type, "energy") == 0) build_energy(pu, p);
+    if (strcmp(type, "energy") == 0) {
+      if (strcmp(p["style"] | "cards", "flow") == 0) build_flow(pu, p);
+      else build_energy(pu, p);
+    }
     else if (strcmp(type, "settings") == 0) build_settings(pu, p);
     else build_tiles(pu, p, n);
     g_pages.push_back(pu);
@@ -512,6 +703,10 @@ void ui_update(JsonDocument &doc) {
   PageUi &pu = g_pages[p];
   if (pu.type == PAGE_SETTINGS) return;
 
+  if (pu.type == PAGE_ENERGY && pu.flow) {
+    update_flow(pu.flow, doc);
+    return;
+  }
   if (pu.type == PAGE_ENERGY) {
     JsonObject g = doc["gauge"];
     if (!g.isNull()) {

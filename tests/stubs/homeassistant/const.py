@@ -15,6 +15,7 @@ class Platform(StrEnum):
     SELECT = "select"
     SENSOR = "sensor"
     SWITCH = "switch"
+    UPDATE = "update"
 
 
 class EntityCategory(StrEnum):

@@ -38,6 +38,7 @@ class FakeClient:
     def __init__(self):
         self.sent: list[dict] = []
         self.connected = True
+        self.host = "192.0.2.10"
 
     async def async_send(self, data):
         if not self.connected:

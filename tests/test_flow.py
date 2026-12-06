@@ -85,7 +85,7 @@ async def test_options():
     check(menu["menu_options"] == ["energy", "add_page", "display", "save"], "menu de départ : pas de modification sans page")
 
     form = await flow.async_step_energy()
-    check(keys(form) == ["enabled", "title", "battery_soc", "battery_power", "battery_invert", "solar_power",
+    check(keys(form) == ["enabled", "title", "style", "battery_soc", "battery_power", "battery_invert", "solar_power",
                          "home_power", "grid_power", "grid_invert"], "page Énergie : les capteurs et leurs options")
     await flow.async_step_energy({"enabled": True, "solar_power": "sensor.solaire_puissance", "title": "",
                                   "battery_invert": False, "grid_invert": False})

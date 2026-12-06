@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 – vue Flux et mise à jour depuis Home Assistant / flow view and updates from Home Assistant
+- **Page Énergie, style « Flux animé »** (option *Style de la page* de la page Énergie) : Solaire, Réseau, Batterie et Maison reliés par des lignes où des points avancent dans le sens du courant, d'autant plus vite que la puissance est forte ; anneau de charge autour de la batterie. Le style « Cartes » reste celui par défaut. **Firmware.** / Energy page "animated flow" style: dots move along the links in the direction of the power, faster when it is higher; charge ring around the battery. Firmware.
+- **Mise à jour du firmware depuis Home Assistant** : nouvelle entité *Firmware de l'écran* ; Home Assistant compare la version de l'écran à la dernière release, affiche les notes et installe d'un clic (le fichier de la bonne carte est envoyé à l'écran, qui redémarre). Fonctionne déjà avec un écran en 1.0.x. / Firmware updates from Home Assistant: new *Screen firmware* update entity, one-click install of the right file for the board; works with screens running 1.0.x.
+
 ## 1.0.1 – corrections et réglages / fixes and settings
 - **Caractères** : « Œ », « œ » (Œufs…) et quelques symboles s'affichent ; tout autre caractère que l'écran ne sait pas dessiner est remplacé (ou retiré) au lieu d'apparaître en carré vide. **Nécessite de mettre à jour le firmware.** / « Œ », « œ » and a few symbols are now drawn; any other unsupported character is replaced instead of showing as an empty box. Needs the firmware update.
 - **Nouveaux réglages sur la page de l'appareil** : interrupteur « Luminosité automatique », curseur « Luminosité », « Mise en veille après » (minutes, 0 = jamais ; un appui réveille l'écran sans déclencher de tuile). / New device controls: automatic brightness switch, brightness slider, sleep delay.

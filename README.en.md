@@ -10,7 +10,7 @@ Everything is set up **from Home Assistant** (desktop or mobile app), with no YA
 
 ## Features
 
-- **Energy page**: battery gauge (level and charge/discharge power), solar production, home consumption, grid power.
+- **Energy page**: battery gauge (level and charge/discharge power), solar production, home consumption, grid power. Shown as cards or as an **animated flow** (dots move in the direction of the power).
 - **Tile pages**: up to 4 tiles per page, 7 pages maximum. A touch toggles a light or switch, runs a scene or script, presses a button. Sensors are displayed.
 - **Bottom bar** to switch pages, or swipe left/right.
 - Sleep after a delay, automatic brightness from the board's light sensor.
@@ -38,7 +38,7 @@ Settings → Devices & services → CYD Display → **Configure**: energy page, 
 
 ## Entities
 
-**Backlight** (light), **LED** (RGB light), **Page shown** (select), **Ambient light** (sensor, raw reading in the `raw` attribute), **Restart** (button), **Automatic brightness** (switch), **Brightness** (slider), **Sleep after** (minutes, 0 = never; a touch wakes the screen). Each tile press also fires the `cyd_display_tile_pressed` event (`device_id`, `page`, `tile`, `entity_id`).
+**Backlight** (light), **LED** (RGB light), **Page shown** (select), **Ambient light** (sensor, raw reading in the `raw` attribute), **Restart** (button), **Screen firmware** (update: one-click install of the latest firmware), **Automatic brightness** (switch), **Brightness** (slider), **Sleep after** (minutes, 0 = never; a touch wakes the screen). Each tile press also fires the `cyd_display_tile_pressed` event (`device_id`, `page`, `tile`, `entity_id`).
 
 ## Known limitations (v1.0.0)
 

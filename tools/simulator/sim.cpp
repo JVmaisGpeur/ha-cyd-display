@@ -1,6 +1,6 @@
 // Host simulator: runs the real firmware UI (ui.cpp + LVGL 8.3) on a PC.
 // Reads protocol messages (one JSON per line) on stdin, like the screen does.
-// Extra commands: {"t":"snap","file":"x.ppm"}  {"t":"click","x":..,"y":..}
+// Extra commands: {"t":"snap","file":"x.ppm"}  {"t":"click","x":..,"y":..}  {"t":"wait","ms":..}
 #include <stdio.h>
 #include <string>
 #include <iostream>
@@ -83,6 +83,7 @@ int main() {
     else if (!strcmp(t, "cfg")) ui_settings_sync(doc["bl"] | 80, doc["abl"] | false, doc["slp"] | 0);
     else if (!strcmp(t, "msg")) ui_show_message(doc["a"] | "", doc["b"] | "", doc["c"] | "");
     else if (!strcmp(t, "snap")) snap(doc["file"] | "snap.ppm");
+    else if (!strcmp(t, "wait")) pump(doc["ms"] | 100);
     else if (!strcmp(t, "click")) {
       touch_x = doc["x"]; touch_y = doc["y"]; touch_down = true; pump(100); touch_down = false; pump(100);
     }

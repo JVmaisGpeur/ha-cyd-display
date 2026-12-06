@@ -150,6 +150,31 @@ async def scenario():
         check(sw_on > 100, "interrupteur luminosité auto activé")
         check(tiles_oe is not None, "capture « Œufs »")
 
+    # Energy page, animated flow style: grid import, battery charging, solar
+    opts = copy.deepcopy(OPTIONS)
+    opts["energy"]["style"] = "flow"
+    hass5, _, d5 = make_display(options=opts)
+    hass5.states.set("sensor.reseau_puissance", "300", {"unit_of_measurement": "W"})
+    await d5._async_on_message({"t": "hello", "id": DEVICE_ID})
+    layout = [m for m in d5.client.sent if m["t"] == "layout"][-1]["pages"][0]
+    check(layout["style"] == "flow", "page Énergie en style Flux")
+    out = run_screen(d5.client.sent + [
+        {"t": "snap", "file": "page_flux.ppm"},
+        {"t": "wait", "ms": 450},
+        {"t": "snap", "file": "page_flux_2.ppm"},
+    ])
+    check(out[-1]["pages"] == 2, "vue Flux construite")
+    f1, f2 = to_png("page_flux"), to_png("page_flux_2")
+    if f1 is not None:
+        def count(img, rgb, box, tol=40):
+            x0, y0, x1, y1 = box
+            return sum(1 for x in range(x0, x1) for y in range(y0, y1) if near(img.getpixel((x, y)), rgb, tol))
+        check(count(f1, (0xff, 0xc1, 0x07), (118, 26, 182, 90)) > 60, "nœud Solaire (bordure jaune)")
+        check(count(f1, (0x03, 0xa9, 0xf4), (228, 76, 304, 154)) > 80, "nœud Maison (bordure bleue)")
+        check(count(f1, (0x4c, 0xaf, 0x50), (118, 140, 182, 204)) > 40, "nœud Batterie (anneau vert 78 %)")
+        moved = sum(1 for x in range(60, 240) for y in range(30, 200) if f1.getpixel((x, y)) != f2.getpixel((x, y)))
+        check(moved > 20, f"les points avancent sur les lignes ({moved} pixels changés)")
+
 
 def main():
     if not os.environ.get("CYD_SIM"):

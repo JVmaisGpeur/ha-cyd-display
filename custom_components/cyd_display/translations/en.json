@@ -42,6 +42,7 @@
         "data": {
           "enabled": "Show the energy page",
           "title": "Page title (optional)",
+          "style": "Page style",
           "battery_soc": "Battery level (%)",
           "battery_power": "Battery power",
           "battery_invert": "Invert battery sign",
@@ -52,7 +53,8 @@
         },
         "data_description": {
           "battery_power": "Positive = charging. Turn on \"Invert\" if your sensor is positive when discharging.",
-          "grid_power": "Positive = drawing from the grid."
+          "grid_power": "Positive = drawing from the grid.",
+          "style": "Cards: battery gauge and cards. Flow: animated diagram, dots move in the direction of the power, faster when it is higher."
         }
       },
       "edit_page": {
@@ -180,6 +182,12 @@
         "light-green": "Light green",
         "grey": "Grey"
       }
+    },
+    "energy_style": {
+      "options": {
+        "cards": "Cards",
+        "flow": "Animated flow"
+      }
     }
   },
   "entity": {
@@ -217,6 +225,11 @@
       },
       "sleep_minutes": {
         "name": "Sleep after"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Screen firmware"
       }
     }
   }

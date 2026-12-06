@@ -23,6 +23,9 @@
 
 #include "ui.h"
 
+#ifndef CYD_ENV
+#define CYD_ENV "cyd"
+#endif
 #ifndef FW_VERSION
 #define FW_VERSION "dev"
 #endif
@@ -193,6 +196,7 @@ static void sendHello(uint8_t num) {
   doc["id"] = deviceId;
   doc["fw"] = FW_VERSION;
   doc["model"] = CYD_MODEL;
+  doc["env"] = CYD_ENV; /* firmware file to use for updates from Home Assistant */
   doc["w"] = 320;
   doc["h"] = 240;
   String out;

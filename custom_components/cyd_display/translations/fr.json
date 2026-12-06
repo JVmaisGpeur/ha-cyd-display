@@ -42,6 +42,7 @@
         "data": {
           "enabled": "Afficher la page Énergie",
           "title": "Titre de la page (facultatif)",
+          "style": "Style de la page",
           "battery_soc": "Niveau de la batterie (%)",
           "battery_power": "Puissance de la batterie",
           "battery_invert": "Inverser le signe de la batterie",
@@ -52,7 +53,8 @@
         },
         "data_description": {
           "battery_power": "Positif = en charge. Activez « Inverser » si votre capteur est positif en décharge.",
-          "grid_power": "Positif = soutirage sur le réseau."
+          "grid_power": "Positif = soutirage sur le réseau.",
+          "style": "Cartes : jauge de batterie et cartes. Flux : schéma animé, les points avancent dans le sens du courant, d'autant plus vite que la puissance est forte."
         }
       },
       "edit_page": {
@@ -180,6 +182,12 @@
         "light-green": "Vert clair",
         "grey": "Gris"
       }
+    },
+    "energy_style": {
+      "options": {
+        "cards": "Cartes",
+        "flow": "Flux animé"
+      }
     }
   },
   "entity": {
@@ -217,6 +225,11 @@
       },
       "sleep_minutes": {
         "name": "Mise en veille après"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware de l'écran"
       }
     }
   }

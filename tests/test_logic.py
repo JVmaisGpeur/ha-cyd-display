@@ -100,6 +100,25 @@ async def test_energy_cases():
     check(d._energy_values(0, cfg)["cards"][0] == "1.2 kW", "en anglais : point décimal")
 
 
+async def test_energy_flow():
+    hass, entry, d = make_display()
+    s = hass.states
+    cfg = {**OPTIONS["energy"], "style": "flow"}
+    check("flow" not in d._energy_values(0, OPTIONS["energy"]), "style Cartes : pas de valeurs d'animation")
+    s.set("sensor.solaire_puissance", "2.4", {"unit_of_measurement": "kW"})
+    s.set("sensor.reseau_puissance", "-300", {"unit_of_measurement": "W"})
+    s.set("sensor.batterie_puissance", "-1500", {"unit_of_measurement": "W"})
+    v = d._energy_values(0, cfg)
+    check(v["flow"] == {"s": 2400, "g": -300, "b": -1500}, "flux : solaire, injection réseau, décharge batterie (W)")
+    v = d._energy_values(0, {**cfg, "grid_invert": True, "battery_invert": True})
+    check(v["flow"] == {"s": 2400, "g": 300, "b": 1500}, "flux : signes inversés au choix")
+    s.set("sensor.solaire_puissance", "unavailable")
+    check(d._energy_values(0, cfg)["flow"]["s"] == 0, "capteur indisponible : pas d'animation")
+    await d._async_push_all()
+    layout = d.client.of("layout")[-1]["pages"][0]
+    check(layout["style"] == "cards" and layout["battery"] is True, "mise en page : style et présence de la batterie")
+
+
 async def test_partial_energy():
     _, _, d = make_display(options={"energy": {"enabled": True, "solar_power": "sensor.solaire_puissance"}})
     check([p["type"] for p in d.pages] == ["energy"], "page Énergie avec un seul capteur")
@@ -236,6 +255,72 @@ async def test_tempo_dots():
     check({"sensor.tempo_jour", "sensor.tempo_demain"} <= d._watched_entities(), "Tempo : capteurs suivis")
 
 
+class _Resp:
+    def __init__(self, status=200, json=None, body=b"", text=""):
+        self.status, self._json, self._body, self._text = status, json, body, text
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def json(self):
+        return self._json
+
+    async def read(self):
+        return self._body
+
+    async def text(self):
+        return self._text
+
+
+class _Session:
+    """Fake GitHub + fake screen web page."""
+
+    def __init__(self):
+        self.posts = []
+        self.release = {"tag_name": "v1.1.0", "body": "Notes", "html_url": "https://example.invalid/r",
+                        "assets": [{"name": f"cyd-display-{e}-update.bin", "browser_download_url": f"https://example.invalid/{e}.bin"}
+                                   for e in ("cyd", "cyd_2usb")]}
+
+    def get(self, url, **kw):
+        if url.endswith("/releases/latest"):
+            return _Resp(json=self.release)
+        return _Resp(body=url.encode() * 20000)
+
+    def post(self, url, data=None, **kw):
+        self.posts.append((url, data.fields[0][2], len(data.fields[0][1])))
+        return _Resp(text="OK, restart...")
+
+
+async def test_firmware_update():
+    from cyd_display.firmware import firmware_env, version_tuple
+    from cyd_display.update import CydFirmwareUpdate
+    check(firmware_env({"env": "cyd_2usb"}) == "cyd_2usb" and firmware_env({"model": "ESP32-2432S028 (2 USB)"}) == "cyd_2usb"
+          and firmware_env({"model": "ESP32-2432S028R"}) == "cyd" and firmware_env({}) is None,
+          "variante de la carte : champ env, sinon d'après le modèle (firmware 1.0.x)")
+    check(version_tuple("v1.10.0") > version_tuple("1.9.3") and version_tuple("dev") is None, "comparaison des versions")
+    hass, _, d = make_display()
+    hass.session = _Session()
+    u = CydFirmwareUpdate(d, "firmware")
+    u.hass = hass
+    await d._async_on_message({"t": "hello", "id": DEVICE_ID, "fw": "1.0.1", "model": "ESP32-2432S028 (2 USB)"})
+    await u.async_update()
+    check(u.installed_version == "1.0.1" and u.latest_version == "1.1.0" and u.version_is_newer("1.1.0", "1.0.1"),
+          "mise à jour : 1.1.0 proposée à la place de 1.0.1")
+    check(await u.async_release_notes() == "Notes" and u.release_url == "https://example.invalid/r", "notes de version")
+    await u.async_install(None, False)
+    check(hass.session.posts == [("http://192.0.2.10/update", "cyd_2usb.bin", len("https://example.invalid/cyd_2usb.bin") * 20000)],
+          "installation : fichier de la variante 2 USB envoyé à la page de mise à jour de l'écran")
+    check(u.in_progress is False, "installation terminée : plus en cours")
+    await d._async_on_message({"t": "hello", "id": DEVICE_ID, "fw": "1.1.0", "env": "cyd_2usb"})
+    check(not u.version_is_newer(u.latest_version, u.installed_version), "après redémarrage : à jour")
+    hass.session.release = {**hass.session.release, "assets": []}
+    await u.async_update()
+    check(u.latest_version == u.installed_version, "release sans fichier pour la carte : rien à installer")
+
+
 async def test_settings_page():
     from cyd_display.const import MAX_PAGES
     many = [{"title": f"P{i}", "tiles": [{"entity_id": "light.salon"}]} for i in range(MAX_PAGES)]
@@ -256,7 +341,7 @@ async def test_settings_page():
 
 
 async def main():
-    for t in (test_push, test_energy_cases, test_partial_energy, test_empty, test_press,
+    for t in (test_push, test_energy_cases, test_energy_flow, test_firmware_update, test_partial_energy, test_empty, test_press,
               test_live_updates, test_options_updated, test_disconnected, test_device_registry_from_hello, test_brightness_entities, test_header_translated_state,
               test_tempo_dots, test_settings_page):
         await t()

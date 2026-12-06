@@ -19,3 +19,11 @@ class ClientTimeout:
 
 class ClientWebSocketResponse:
     closed = False
+
+
+class FormData:
+    def __init__(self):
+        self.fields = []
+
+    def add_field(self, name, value, filename=None, content_type=None):
+        self.fields.append((name, value, filename, content_type))

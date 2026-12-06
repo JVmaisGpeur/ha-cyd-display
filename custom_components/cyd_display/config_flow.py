@@ -174,6 +174,9 @@ class CydOptionsFlow(OptionsFlow):
         schema: dict[Any, Any] = {
             vol.Optional("enabled", default=cur.get("enabled", True)): BooleanSelector(),
             vol.Optional("title", description=_suggested(cur.get("title"))): TextSelector(),
+            vol.Optional("style", default=cur.get("style", "cards")): SelectSelector(
+                SelectSelectorConfig(options=["cards", "flow"], translation_key="energy_style", mode="list")
+            ),
         }
         for key in ENERGY_SENSORS:
             schema[vol.Optional(key, description=_suggested(cur.get(key)))] = sensor
