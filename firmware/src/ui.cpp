@@ -309,12 +309,12 @@ static void build_tiles(PageUi &pu, JsonObject p, int page_index) {
     tu.img = make_icon(tu.circle, t["icon"] | "", lv_color_hex(C_TEXT2));
 
     tu.name = make_label(tu.card, &roboto_14, C_TEXT, name);
-    lv_obj_set_width(tu.name, 88);
+    lv_obj_set_size(tu.name, 88, roboto_14.line_height);  // one line, "…" if too long
     lv_label_set_long_mode(tu.name, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(tu.name, 52, 22);
 
     tu.state = make_label(tu.card, &roboto_12, C_TEXT2, "");
-    lv_obj_set_width(tu.state, 88);
+    lv_obj_set_size(tu.state, 88, roboto_12.line_height);
     lv_label_set_long_mode(tu.state, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(tu.state, 52, 43);
   }
