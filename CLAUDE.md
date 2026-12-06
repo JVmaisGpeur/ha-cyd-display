@@ -7,7 +7,8 @@ Dépôt prévu : `JVmaisGpeur/ha-cyd-display` (public). Version en cours : **1.0
 Workflows déplacés dans `.github/workflows/`, dépôt git local initialisé (branche `main`), premier commit fait.
 Commits avec l'adresse masquée :
 `git -c user.name=JVmaisGpeur -c user.email=178809565+JVmaisGpeur@users.noreply.github.com commit -m "..."`
-Reste : créer le dépôt GitHub vide `JVmaisGpeur/ha-cyd-display` (public), `git remote add origin ...`, `git push -u origin main`, vérifier la CI.
+Dépôt public `JVmaisGpeur/ha-cyd-display` créé et poussé le 06/12/2026, CI entièrement verte (firmware compilé pour cyd et cyd_2usb).
+Pièges rencontrés : `-D` avec espaces dans platformio.ini → mettre tout le flag entre apostrophes ; hassfest refuse `pillow` dans requirements (fourni par HA) ; GitHub ne reconnaît le MIT que si LICENSE ne contient que le texte MIT (mentions tierces dans NOTICE) ; HACS exige topics + `brand/icon.png`.
 
 ## Charte (à respecter dans tout le dépôt)
 - Aucune donnée personnelle : pas d'entités, d'adresses IP privées, de noms, d'adresses MAC ni d'e-mails réels.
@@ -52,7 +53,7 @@ Compiler le firmware : `pio run -d firmware -e cyd` (ou `cyd_2usb`).
 
 ## État au 06/12/2026
 - Fait et testé localement : intégration (logique, formulaires, cohérence, icônes, données personnelles), interface de l'écran rendue dans le simulateur (captures conformes à la maquette).
-- Pas encore fait : **compilation PlatformIO du firmware** (pas de chaîne ESP32 dans la session d'origine ; la CI `firmware` le fera), essai sur la vraie carte.
-- À faire : créer le dépôt GitHub `ha-cyd-display` (vide), pousser, vérifier la CI, activer GitHub Pages (source : GitHub Actions), publier la release v1.0.0.
+- Firmware compilé par la CI (pas de PlatformIO sur le PC). Pas encore essayé sur la vraie carte.
+- À faire : activer GitHub Pages (source : GitHub Actions), publier la release v1.0.0 (déclenche firmware.yml : binaires + page d'installation).
 - Points à vérifier sur la carte : calibrage du tactile (TOUCH_X/Y_MIN/MAX dans main.cpp), sens du capteur de lumière (GPIO34), couleurs de la variante 2 USB.
 - Idée écartée pour la v1.0.0 : réglage du contraste (pas demandé).
