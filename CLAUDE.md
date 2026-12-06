@@ -54,6 +54,7 @@ Compiler le firmware : `pio run -d firmware -e cyd` (ou `cyd_2usb`).
 ## État au 06/12/2026
 - Fait et testé localement : intégration (logique, formulaires, cohérence, icônes, données personnelles), interface de l'écran rendue dans le simulateur (captures conformes à la maquette).
 - Firmware compilé par la CI (pas de PlatformIO sur le PC). Pas encore essayé sur la vraie carte.
-- À faire : activer GitHub Pages (source : GitHub Actions), publier la release v1.0.0 (déclenche firmware.yml : binaires + page d'installation).
+- v1.0.0 publiée le 06/12/2026 : binaires attachés à la release, page d'installation en ligne (https://jvmaisgpeur.github.io/ha-cyd-display/). GitHub Pages activé (source : Actions) ; l'environnement `github-pages` autorise la branche `main` et les tags `v*` (sinon le déploiement d'une release est refusé).
+- Reste : essai sur la vraie carte.
 - Points à vérifier sur la carte : calibrage du tactile (TOUCH_X/Y_MIN/MAX dans main.cpp), sens du capteur de lumière (GPIO34), couleurs de la variante 2 USB.
 - Idée écartée pour la v1.0.0 : réglage du contraste (pas demandé).
